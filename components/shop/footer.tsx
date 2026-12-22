@@ -61,7 +61,13 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             )}
           </div>
         </div>
-        <p className="mt-16 text-sm text-background/70">
+        <p
+          aria-hidden="true"
+          className="footer-word mt-10 -ml-[0.04em] font-heading text-[clamp(6rem,30vw,29rem)] leading-[0.95] tracking-[-0.04em] text-accent select-none"
+        >
+          Bloom
+        </p>
+        <p className="mt-6 text-sm text-background/70">
           &copy; {new Date().getFullYear()} {settings.storeName}
         </p>
       </div>

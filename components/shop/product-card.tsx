@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Product, Category } from "@prisma/client";
@@ -10,11 +11,13 @@ import { WishlistButton } from "./wishlist";
 
 interface ProductCardProps {
   product: Product & { category: Category | null };
+  /** Turn off when the same product is already on the page. */
+  morph?: boolean;
 }
 
 const SIZES = "(min-width: 1024px) 25vw, 50vw";
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, morph = true }: ProductCardProps) {
   const secondUrl = parseList(product.images)[1];
   const sizes = parseList(product.sizes);
   const colorHexes = parseColorHexes(product.colorHexes);
@@ -25,40 +28,47 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group">
       <div className="relative">
-        <Link
-          href={`/product/${product.slug}`}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
+        <ViewTransition
+          name={morph ? `photo-${product.id}` : undefined}
+          share="morph"
+          update="morph"
+          default="none"
         >
-          <Image
-            src={firstImage(product)}
-            alt=""
-            fill
-            sizes={SIZES}
-            className={`object-cover ${product.soldOut ? "opacity-60" : ""}`}
-          />
-          {secondUrl && !product.soldOut && (
+          <Link
+            href={`/product/${product.slug}`}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
+          >
             <Image
-              src={secondUrl}
+              src={firstImage(product)}
               alt=""
               fill
               sizes={SIZES}
-              className="hidden object-cover opacity-0 transition-opacity duration-500 lg:block lg:group-hover:opacity-100"
+              className={`object-cover ${product.soldOut ? "opacity-60" : ""}`}
             />
-          )}
-          {(product.soldOut || product.onSale) && (
-            <span
-              className={`absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-medium ${
-                product.soldOut
-                  ? "bg-background text-foreground"
-                  : "bg-primary text-primary-foreground"
-              }`}
-            >
-              {product.soldOut ? "Sold out" : "Sale"}
-            </span>
-          )}
-        </Link>
+            {secondUrl && !product.soldOut && (
+              <Image
+                src={secondUrl}
+                alt=""
+                fill
+                sizes={SIZES}
+                className="hidden object-cover opacity-0 transition-opacity duration-500 lg:block lg:group-hover:opacity-100"
+              />
+            )}
+            {(product.soldOut || product.onSale) && (
+              <span
+                className={`absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-medium ${
+                  product.soldOut
+                    ? "bg-background text-foreground"
+                    : "bg-primary text-primary-foreground"
+                }`}
+              >
+                {product.soldOut ? "Sold out" : "Sale"}
+              </span>
+            )}
+          </Link>
+        </ViewTransition>
         <WishlistButton
           productId={product.id}
           name={product.name}

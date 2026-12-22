@@ -33,7 +33,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
       onClick={onClick}
       className="flex min-h-11 items-center gap-1.5 whitespace-nowrap"
     >
-      <Image src="/logo.png" alt="" width={40} height={40} />
+      <Image src="/logo.png" alt="" width={40} height={40} loading="eager" />
       <span className="font-heading text-lg font-medium sm:text-xl">
         Bloom Boutique
       </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Heart } from "lucide-react";
 
 const KEY = "bloom-wishlist";
@@ -66,18 +66,33 @@ export function WishlistButton({
   className?: string;
 }) {
   const saved = useWishlist().includes(productId);
+  const [bursts, setBursts] = useState(0);
   return (
     <button
       type="button"
       aria-pressed={saved}
       aria-label={`Save ${name}`}
-      onClick={() => toggle(productId)}
-      className={`flex size-11 items-center justify-center rounded-full transition-colors ${className}`}
+      onClick={() => {
+        if (!saved) setBursts((n) => n + 1);
+        toggle(productId);
+      }}
+      className={`relative flex size-11 items-center justify-center rounded-full transition-colors ${className}`}
     >
       <Heart
         key={String(saved)}
         className={`size-5 ${saved ? "badge-pop fill-current" : ""}`}
       />
+      {saved && bursts > 0 && (
+        <span key={bursts} aria-hidden="true" className="pointer-events-none absolute inset-0">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span
+              key={i}
+              className="petal-fly petal-mask absolute top-1/2 left-1/2 size-4 bg-accent"
+              style={{ "--turn": `${i * 45 + 12}deg` } as CSSProperties}
+            />
+          ))}
+        </span>
+      )}
     </button>
   );
 }
