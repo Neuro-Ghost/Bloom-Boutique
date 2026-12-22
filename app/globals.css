@@ -411,10 +411,22 @@ details > summary::-webkit-details-marker {
   animation-duration: 0.6s;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
-::view-transition-old(.morph),
+/* One photo travels, not two blended together, which phones draw faster. */
+::view-transition-image-pair(.morph) {
+  isolation: auto;
+}
+::view-transition-old(.morph) {
+  display: none;
+}
 ::view-transition-new(.morph) {
   height: 100%;
   object-fit: cover;
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* The sharp photo waits until the travelling one has landed. */
+html:active-view-transition .arriving img {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -523,13 +535,8 @@ details > summary::-webkit-details-marker {
     );
   }
 }
-@keyframes page-out {
-  to {
-    opacity: 0.7;
-  }
-}
 ::view-transition-old(.page-out) {
-  animation: page-out 0.65s linear both;
+  animation: none;
 }
 ::view-transition-new(.page-in) {
   animation: page-in 0.65s cubic-bezier(0.5, 0, 0.35, 1) both;
@@ -584,6 +591,19 @@ details > summary::-webkit-details-marker {
 ::view-transition-group(site-header),
 ::view-transition-group(tab-bar) {
   z-index: 2;
+  animation: none;
+}
+/* Product pages have no tab bar, so it slides away and back. */
+@keyframes tab-bar-away {
+  to {
+    transform: translateY(120%);
+  }
+}
+::view-transition-old(tab-bar):only-child {
+  animation: tab-bar-away 0.3s cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(tab-bar):only-child {
+  animation: tab-bar-away 0.35s cubic-bezier(1, 0, 0.8, 1) reverse both;
 }
 
 /* The swipe deck. The script sets how far the top card has been pulled. */

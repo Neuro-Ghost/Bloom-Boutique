@@ -184,7 +184,7 @@ export function ProductDetail({
                         ? { backgroundImage: `url("${arrivedWith}")` }
                         : undefined
                     }
-                    className={`relative w-full shrink-0 snap-center overflow-hidden bg-secondary bg-cover bg-center md:rounded-xl ${
+                    className={`${i === 0 && arrivedWith ? "arriving " : ""}relative w-full shrink-0 snap-center overflow-hidden bg-secondary bg-cover bg-center md:rounded-xl ${
                       images.length % 2 === 1 && i === 0 && images.length > 1
                         ? "aspect-[2/3] lg:col-span-2 lg:aspect-[4/5]"
                         : "aspect-[2/3]"
