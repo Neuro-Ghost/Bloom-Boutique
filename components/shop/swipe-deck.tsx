@@ -41,6 +41,9 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
   const [finished, setFinished] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
+  const flying = useRef<Animation | null>(null);
+  const grab = useRef<{ x: number; y: number; time: number } | null>(null);
+  const [photo, setPhoto] = useState(0);
 
   const liked = choices.filter((c) => c.liked).map((c) => c.piece);
   const top = deck[choices.length];
@@ -60,7 +63,7 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
   const topCard = () =>
     stageRef.current?.querySelector<HTMLElement>("[data-top]") ?? null;
 
-  const choose = async (like: boolean) => {
+  const choose = async (like: boolean, thrown = false) => {
     if (busy.current || !top) return;
     busy.current = true;
     buzz(like ? [10, 40, 18] : 8);
@@ -69,6 +72,7 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
     if (card && stage && !still()) {
       const side = like ? 1 : -1;
       const from = getComputedStyle(card).transform;
+      stage.dataset.settling = "";
       stage.style.setProperty("--pull", `${side}`);
       stage.style.setProperty("--reveal", "1");
       const fling = card.animate(
@@ -78,20 +82,29 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
             transform: `translate(${side * (innerWidth / 2 + card.offsetWidth)}px, -4%) rotate(${side * 24}deg)`,
           },
         ],
-        { duration: 300, easing: "cubic-bezier(0.4, 0, 0.8, 0.6)", fill: "forwards" }
+        {
+          // A thrown card keeps its speed; a tapped button starts from rest.
+          duration: thrown ? 280 : 380,
+          easing: thrown ? "cubic-bezier(0.2, 0.5, 0.6, 1)" : "cubic-bezier(0.5, 0, 0.75, 0.6)",
+          fill: "forwards",
+        }
       );
+      flying.current = fling;
       // Never let a stalled animation hold up the deck.
       await Promise.race([
         fling.finished.catch(() => {}),
-        new Promise((resolve) => setTimeout(resolve, 450)),
+        new Promise((resolve) => setTimeout(resolve, 550)),
       ]);
     }
     const wasSaved = saved.includes(top.id);
     if (like) setSaved(top.id, true);
     // Swap cards and reset the pull in one paint, so the next card stays put.
-    flushSync(() =>
-      setChoices((all) => [...all, { piece: top, liked: like, wasSaved }])
-    );
+    flushSync(() => {
+      setPhoto(0);
+      setChoices((all) => [...all, { piece: top, liked: like, wasSaved }]);
+    });
+    flying.current = null;
+    if (stage) delete stage.dataset.settling;
     place(0);
     busy.current = false;
   };
@@ -101,6 +114,7 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
     if (last.liked && !last.wasSaved) setSaved(last.piece.id, false);
     flushSync(() => {
       setFinished(false);
+      setPhoto(0);
       setChoices((all) => all.slice(0, -1));
     });
     const side = last.liked ? 1 : -1;
@@ -113,6 +127,63 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
         { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       );
     }
+  };
+
+  const springBack = () => {
+    const card = topCard();
+    const from = card && getComputedStyle(card).transform;
+    const stage = stageRef.current;
+    if (stage) stage.dataset.settling = "";
+    place(0);
+    if (card && from && !still()) {
+      card.animate([{ transform: from }, { transform: "none" }], {
+        duration: 450,
+        easing: "cubic-bezier(0.3, 1.3, 0.5, 1)",
+      });
+    }
+  };
+
+  // The finger is followed on the stage, not the card, so a quick next swipe
+  // can start while the last card is still on its way out.
+  const down = (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || (e.target as Element).closest("a")) return;
+    if (busy.current) {
+      flying.current?.finish();
+    } else {
+      topCard()
+        ?.getAnimations()
+        .forEach((animation) => animation.cancel());
+      delete e.currentTarget.dataset.settling;
+    }
+    grab.current = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    const from = grab.current;
+    if (from && !busy.current) {
+      place(e.clientX - from.x, (e.clientY - from.y) * 0.4);
+    }
+  };
+  const up = (e: PointerEvent<HTMLElement>) => {
+    const from = grab.current;
+    if (!from || !top) return;
+    grab.current = null;
+    const dx = e.clientX - from.x;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (Math.hypot(dx, e.clientY - from.y) < 8) {
+      springBack();
+      const step = e.clientX > box.left + box.width / 2 ? 1 : -1;
+      setPhoto((n) => Math.max(0, Math.min(top.photos.length - 1, n + step)));
+      return;
+    }
+    const speed = Math.abs(dx) / Math.max(1, e.timeStamp - from.time);
+    const far = Math.abs(dx) > box.width * 0.28;
+    if (far || (speed > 0.5 && Math.abs(dx) > 30)) void choose(dx > 0, true);
+    else springBack();
+  };
+  const cancel = () => {
+    if (grab.current) springBack();
+    grab.current = null;
   };
 
   const restart = () => {
@@ -290,7 +361,14 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
           )}
         </div>
 
-        <div ref={stageRef} className="swipe-stage relative min-h-0 flex-1">
+        <div
+          ref={stageRef}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={cancel}
+          className="swipe-stage relative min-h-0 flex-1 cursor-grab touch-pan-y select-none active:cursor-grabbing"
+        >
           {deck
             .slice(choices.length, choices.length + 3)
             .map((piece, depth) => (
@@ -298,19 +376,7 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
                 key={piece.id}
                 piece={piece}
                 depth={depth}
-                onDrag={place}
-                onDrop={(like) => {
-                  if (like !== null) return void choose(like);
-                  const card = topCard();
-                  const from = card && getComputedStyle(card).transform;
-                  place(0);
-                  if (card && from && !still()) {
-                    card.animate([{ transform: from }, { transform: "none" }], {
-                      duration: 450,
-                      easing: "cubic-bezier(0.34, 1.5, 0.5, 1)",
-                    });
-                  }
-                }}
+                photo={depth === 0 ? photo : 0}
               />
             ))}
         </div>
@@ -355,62 +421,20 @@ export function SwipeDeck({ pieces }: { pieces: SwipePiece[] }) {
 function SwipeCard({
   piece,
   depth,
-  onDrag,
-  onDrop,
+  photo,
 }: {
   piece: SwipePiece;
   depth: number;
-  onDrag: (dx: number, dy: number) => void;
-  onDrop: (like: boolean | null) => void;
+  photo: number;
 }) {
-  const [photo, setPhoto] = useState(0);
-  const start = useRef<{ x: number; y: number; time: number } | null>(null);
   const isTop = depth === 0;
-
-  const down = (e: PointerEvent<HTMLElement>) => {
-    if (!isTop || e.button !== 0 || (e.target as Element).closest("a")) return;
-    // Catching a card that is still springing back hands it to the finger.
-    e.currentTarget.getAnimations().forEach((animation) => animation.cancel());
-    start.current = { x: e.clientX, y: e.clientY, time: e.timeStamp };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const move = (e: PointerEvent) => {
-    const from = start.current;
-    if (from) onDrag(e.clientX - from.x, (e.clientY - from.y) * 0.4);
-  };
-  const up = (e: PointerEvent<HTMLElement>) => {
-    const from = start.current;
-    if (!from) return;
-    start.current = null;
-    const dx = e.clientX - from.x;
-    const box = e.currentTarget.getBoundingClientRect();
-    if (Math.hypot(dx, e.clientY - from.y) < 8) {
-      onDrop(null);
-      const step = e.clientX > box.left + box.width / 2 ? 1 : -1;
-      setPhoto((n) => Math.max(0, Math.min(piece.photos.length - 1, n + step)));
-      return;
-    }
-    const speed = Math.abs(dx) / Math.max(1, e.timeStamp - from.time);
-    const far = Math.abs(dx) > box.width * 0.28;
-    onDrop(far || (speed > 0.5 && Math.abs(dx) > 30) ? dx > 0 : null);
-  };
-  const cancel = () => {
-    if (start.current) onDrop(null);
-    start.current = null;
-  };
 
   return (
     <article
       data-top={isTop ? "" : undefined}
       aria-hidden={!isTop}
       inert={!isTop}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={cancel}
-      className={`swipe-card absolute inset-0 touch-pan-y overflow-hidden rounded-3xl bg-background shadow-lg select-none ${
-        isTop ? "z-20 cursor-grab active:cursor-grabbing" : "z-10"
-      }`}
+      className="swipe-card absolute inset-0 overflow-hidden rounded-3xl bg-background shadow-lg"
       style={{ zIndex: 20 - depth }}
     >
       <div

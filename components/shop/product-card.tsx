@@ -1,9 +1,12 @@
+"use client";
+
 import { ViewTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Product, Category } from "@prisma/client";
 import { colorAvailable } from "@/lib/stock";
 import { parseColorHexes, resolveSwatchStyle } from "@/lib/colors";
+import { rememberPhoto } from "@/lib/last-photo";
 import { firstImage, parseList } from "@/lib/product";
 import { Price } from "./price";
 import { QuickAdd } from "./quick-add";
@@ -38,6 +41,7 @@ export function ProductCard({ product, morph = true }: ProductCardProps) {
             href={`/product/${product.slug}`}
             tabIndex={-1}
             aria-hidden="true"
+            onClick={(e) => rememberPhoto(product.id, e.currentTarget)}
             className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
           >
             <Image

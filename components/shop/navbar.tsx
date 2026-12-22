@@ -115,6 +115,7 @@ export function Navbar({ channel }: { channel: MessageChannel | null }) {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={link.href === "/shop" ? true : undefined}
                 aria-current={link.href === pathname ? "page" : undefined}
                 className="flex min-h-11 items-center underline-offset-8 hover:underline aria-[current]:underline aria-[current]:decoration-2"
               >

@@ -43,7 +43,12 @@ export function TabBar() {
           <Home className="size-5" aria-hidden="true" />
           Home
         </Link>
-        <Link href="/shop" aria-current={current("/shop")} className={tabClass}>
+        <Link
+          href="/shop"
+          prefetch
+          aria-current={current("/shop")}
+          className={tabClass}
+        >
           <Store className="size-5" aria-hidden="true" />
           Shop
         </Link>

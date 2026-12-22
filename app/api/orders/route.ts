@@ -130,6 +130,7 @@ export async function POST(request: NextRequest) {
     // Stock may have run out, so refresh the cached storefront pages.
     revalidatePath("/");
     revalidatePath("/shop");
+    revalidatePath("/product/[slug]", "page");
 
     try {
       if (process.env.RESEND_API_KEY) {

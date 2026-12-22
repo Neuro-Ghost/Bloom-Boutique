@@ -10,6 +10,7 @@ import { withText, type MessageChannel } from "@/lib/contact";
 import { parseColorHexes, parseDualHexes } from "@/lib/colors";
 import { DELIVERY_ZONES } from "@/lib/delivery";
 import { flyToBag } from "@/lib/fly-to-bag";
+import { lastPhoto } from "@/lib/last-photo";
 import { parseList, PLACEHOLDER_IMAGE } from "@/lib/product";
 import { useCart } from "./cart-provider";
 import { Lightbox } from "./lightbox";
@@ -121,6 +122,9 @@ export function ProductDetail({
     .filter(Boolean)
     .join("\n");
 
+  // Only set when coming from a product card, never on a first load.
+  const arrivedWith = lastPhoto(product.id);
+
   // The page takes on a hint of the chosen color.
   const tint = color
     ? parseDualHexes(color, parseColorHexes(product.colorHexes))[0]
@@ -175,7 +179,12 @@ export function ProductDetail({
                   default="none"
                 >
                   <li
-                    className={`relative w-full shrink-0 snap-center overflow-hidden bg-secondary md:rounded-xl ${
+                    style={
+                      i === 0 && arrivedWith
+                        ? { backgroundImage: `url("${arrivedWith}")` }
+                        : undefined
+                    }
+                    className={`relative w-full shrink-0 snap-center overflow-hidden bg-secondary bg-cover bg-center md:rounded-xl ${
                       images.length % 2 === 1 && i === 0 && images.length > 1
                         ? "aspect-[2/3] lg:col-span-2 lg:aspect-[4/5]"
                         : "aspect-[2/3]"

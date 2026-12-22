@@ -408,8 +408,8 @@ details > summary::-webkit-details-marker {
 ::view-transition-group(.morph) {
   /* Above the page that is opening through its petal. */
   z-index: 1;
-  animation-duration: 0.65s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 ::view-transition-old(.morph),
 ::view-transition-new(.morph) {
@@ -458,29 +458,90 @@ details > summary::-webkit-details-marker {
   }
 }
 
-/* Pages open through a petal while the old one stays put underneath. */
+/*
+ * Pages open through a petal while the old one stays put underneath. The petal
+ * is a list of points rather than an image mask: phones redraw it far faster.
+ */
 @keyframes page-in {
   from {
-    mask-size: 0 0;
-    mask-position: 50% 45vh;
+    clip-path: polygon(
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh, 50% 45vh,
+      50% 45vh
+    );
   }
   to {
-    mask-size: 420vmax 420vmax;
-    mask-position: 50% calc(45vh - 210vmax);
+    clip-path: polygon(
+      calc(50% - 109.2vmax) calc(45vh + 128.2vmax),
+      calc(50% - 113.9vmax) calc(45vh - 42.7vmax),
+      calc(50% - 113.6vmax) calc(45vh - 54.6vmax),
+      calc(50% - 112.5vmax) calc(45vh - 65.7vmax),
+      calc(50% - 110.7vmax) calc(45vh - 76.1vmax),
+      calc(50% - 108.3vmax) calc(45vh - 85.9vmax),
+      calc(50% - 105.3vmax) calc(45vh - 95vmax),
+      calc(50% - 101.6vmax) calc(45vh - 103.5vmax),
+      calc(50% - 97.3vmax) calc(45vh - 111.3vmax),
+      calc(50% - 92.4vmax) calc(45vh - 118.5vmax),
+      calc(50% - 87vmax) calc(45vh - 125.2vmax),
+      calc(50% - 81.1vmax) calc(45vh - 131.2vmax),
+      calc(50% - 74.6vmax) calc(45vh - 136.7vmax),
+      calc(50% - 67.6vmax) calc(45vh - 141.7vmax),
+      calc(50% - 60.1vmax) calc(45vh - 146.1vmax),
+      calc(50% - 52.2vmax) calc(45vh - 150vmax),
+      calc(50% - 17.8vmax) calc(45vh - 164.5vmax),
+      calc(50% + 17.5vmax) calc(45vh - 177.6vmax),
+      calc(50% + 51.3vmax) calc(45vh - 188.9vmax),
+      calc(50% + 58.9vmax) calc(45vh - 66.5vmax),
+      calc(50% + 179.4vmax) calc(45vh - 78.8vmax),
+      calc(50% + 176.8vmax) calc(45vh - 60.4vmax),
+      calc(50% + 173.9vmax) calc(45vh - 42.8vmax),
+      calc(50% + 170.7vmax) calc(45vh - 26vmax),
+      calc(50% + 167.2vmax) calc(45vh - 10vmax),
+      calc(50% + 163.4vmax) calc(45vh + 5.3vmax),
+      calc(50% + 159.3vmax) calc(45vh + 20vmax),
+      calc(50% + 154.8vmax) calc(45vh + 34vmax),
+      calc(50% + 150vmax) calc(45vh + 47.5vmax),
+      calc(50% + 147vmax) calc(45vh + 54.4vmax),
+      calc(50% + 143.4vmax) calc(45vh + 61.1vmax),
+      calc(50% + 139.2vmax) calc(45vh + 67.4vmax),
+      calc(50% + 134.2vmax) calc(45vh + 73.4vmax),
+      calc(50% + 128.7vmax) calc(45vh + 79.1vmax),
+      calc(50% + 122.4vmax) calc(45vh + 84.4vmax),
+      calc(50% + 115.5vmax) calc(45vh + 89.2vmax),
+      calc(50% + 107.9vmax) calc(45vh + 93.7vmax),
+      calc(50% + 99.5vmax) calc(45vh + 97.8vmax),
+      calc(50% + 90.5vmax) calc(45vh + 101.4vmax),
+      calc(50% + 80.8vmax) calc(45vh + 104.5vmax),
+      calc(50% + 70.4vmax) calc(45vh + 107.2vmax),
+      calc(50% + 59.3vmax) calc(45vh + 109.4vmax),
+      calc(50% + 47.5vmax) calc(45vh + 111.1vmax)
+    );
   }
-}
-::view-transition-old(.page-out) {
-  animation: page-out 0.75s linear both;
 }
 @keyframes page-out {
   to {
-    filter: brightness(0.75);
+    opacity: 0.7;
   }
 }
+::view-transition-old(.page-out) {
+  animation: page-out 0.65s linear both;
+}
 ::view-transition-new(.page-in) {
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='480 121 309 316'%3E%3Cpath d='M485 455L480 275C480 215 505 180 545 162C580 146 620 132 654 121L662 250L789 237C782 290 772 333 758 370C745 405 710 430 650 437Z'/%3E%3C/svg%3E")
-    50% calc(45vh - 210vmax) / 420vmax 420vmax no-repeat;
-  animation: page-in 0.75s cubic-bezier(0.7, 0, 0.5, 1) both;
+  animation: page-in 0.65s cubic-bezier(0.5, 0, 0.35, 1) both;
+}
+/* To and from a product the travelling photo leads, so the page only fades. */
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-new(.page-fade) {
+  animation: page-fade 0.45s cubic-bezier(0.3, 0, 0.3, 1) both;
 }
 
 @keyframes petal-drop {
@@ -563,4 +624,13 @@ details > summary::-webkit-details-marker {
   .sprout {
     animation: sprout 0.6s cubic-bezier(0.34, 1.6, 0.5, 1) backwards;
   }
+}
+/* While a card flies off or springs back, what is around it eases along. */
+.swipe-stage[data-settling] .swipe-card:not([data-top]) {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.swipe-stage[data-settling] :is(.swipe-save, .swipe-skip) {
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }

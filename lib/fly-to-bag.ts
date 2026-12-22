@@ -37,22 +37,23 @@ export async function flyToBag(photo: HTMLImageElement | null | undefined) {
 
   const dx = bag.left + bag.width / 2 - (startX + size / 2);
   const dy = bag.top + bag.height / 2 - (startY + size / 2);
+  // One continuous curve: it lifts, arcs over and drops into the bag.
+  const lift = Math.min(0, dy) - 70;
+  const frames = Array.from({ length: 31 }, (_, i) => {
+    const t = i / 30;
+    const x = dx * t * t;
+    const y = 2 * (1 - t) * t * lift + t * t * dy;
+    const scale = 0.06 + 0.94 * (1 - t) ** 1.4;
+    return {
+      transform: `translate(${x}px, ${y}px) rotate(${200 * t * t}deg) scale(${scale})`,
+      opacity: Math.min(1, t * 8),
+    };
+  });
   try {
-    await petal.animate(
-      [
-        { transform: "scale(1.1)", opacity: 0 },
-        { transform: "scale(0.9) rotate(-10deg)", opacity: 1, offset: 0.25 },
-        {
-          transform: `translate(${dx * 0.55}px, ${dy * 0.85 - 60}px) scale(0.4) rotate(70deg)`,
-          offset: 0.7,
-        },
-        {
-          transform: `translate(${dx}px, ${dy}px) scale(0.06) rotate(200deg)`,
-          opacity: 1,
-        },
-      ],
-      { duration: 850, easing: "cubic-bezier(0.45, 0, 0.3, 1)" }
-    ).finished;
+    await petal.animate(frames, {
+      duration: 800,
+      easing: "cubic-bezier(0.4, 0, 0.5, 1)",
+    }).finished;
   } finally {
     petal.remove();
   }

@@ -7,6 +7,14 @@ import { ProductDetail } from "@/components/shop/product-detail";
 
 export const revalidate = 30;
 
+/** Built ahead of time, so a tapped product is already there. */
+export async function generateStaticParams() {
+  return prisma.product.findMany({
+    where: { active: true },
+    select: { slug: true },
+  });
+}
+
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
