@@ -10,6 +10,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { buzz } from "@/lib/haptics";
 import { useCart } from "./cart-provider";
 import { PETALS } from "./tulip";
 
@@ -70,19 +71,23 @@ function pickBouquet(pieces: GardenPiece[], previous: string[]): string[] {
 export function Garden({ pieces }: { pieces: GardenPiece[] }) {
   const { addItem, setOpen } = useCart();
   const [picked, setPicked] = useState(() => brightest(pieces));
+  const sectionRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLUListElement>(null);
   const pointer = useRef<{ x: number; speed: number } | null>(null);
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
     const field = fieldRef.current;
-    if (!field || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const section = sectionRef.current;
+    if (!field || !section || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const stems = [...field.querySelectorAll<HTMLElement>("[data-stem]")].map(
       (el) => ({ el, angle: 0, velocity: 0 })
     );
     let frame = 0;
     let last = 0;
     let owed = 0;
+    // Scrolling blows through the flowers.
+    let wind = 0;
 
     const step = (now: number) => {
       // Advance in 60ths of a second, so every screen gets the same spring.
@@ -94,12 +99,12 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       const left = field.getBoundingClientRect().left;
       let moving = false;
       for (const stem of stems) {
-        let target = 0;
+        let target = wind;
         if (p) {
           const item = stem.el.parentElement as HTMLElement;
           const distance = left + item.offsetLeft + item.offsetWidth / 2 - p.x;
           const near = Math.max(0, 1 - Math.abs(distance) / REACH);
-          target = Math.sign(distance) * near * 20 + p.speed * near * 0.5;
+          target += Math.sign(distance) * near * 20 + p.speed * near * 0.5;
         }
         for (let i = 0; i < ticks; i++) {
           stem.velocity = (stem.velocity + (target - stem.angle) * 0.06) * 0.88;
@@ -111,6 +116,8 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
         }
       }
       if (p) p.speed *= 0.9 ** ticks;
+      wind *= 0.88 ** ticks;
+      if (Math.abs(wind) > 0.05) moving = true;
       // Rest once everything has settled; the next movement wakes it again.
       frame = moving ? requestAnimationFrame(step) : 0;
     };
@@ -119,7 +126,36 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       last = 0;
       frame = requestAnimationFrame(step);
     };
-    return () => cancelAnimationFrame(frame);
+
+    const scroller = field.parentElement as HTMLElement;
+    let pageY = window.scrollY;
+    let fieldX = scroller.scrollLeft;
+    const blow = () => {
+      const push =
+        (window.scrollY - pageY) * 0.12 - (scroller.scrollLeft - fieldX) * 0.3;
+      pageY = window.scrollY;
+      fieldX = scroller.scrollLeft;
+      wind = Math.max(-16, Math.min(16, wind + push));
+      wake.current();
+    };
+    // Out of sight, the garden costs nothing.
+    const watch = new IntersectionObserver(([entry]) => {
+      section.toggleAttribute("data-away", !entry.isIntersecting);
+      if (entry.isIntersecting) {
+        pageY = window.scrollY;
+        window.addEventListener("scroll", blow, { passive: true });
+      } else {
+        window.removeEventListener("scroll", blow);
+      }
+    });
+    watch.observe(section);
+    scroller.addEventListener("scroll", blow, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      window.removeEventListener("scroll", blow);
+      scroller.removeEventListener("scroll", blow);
+    };
   }, []);
 
   const move = (e: PointerEvent) => {
@@ -155,41 +191,46 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
 
   return (
     <section
+      ref={sectionRef}
       onPointerMove={move}
       onPointerLeave={leave}
       onPointerCancel={leave}
-      className="relative overflow-clip transition-colors duration-1000"
+      className="garden relative overflow-clip transition-colors duration-1000"
       style={{
         backgroundColor: chosen[0]
           ? `color-mix(in oklab, ${chosen[0].petals[0]} 26%, #fbe0d1)`
           : "#fbe0d1",
       }}
     >
-      <div className="relative z-10 container mx-auto grid gap-8 px-4 pt-16 md:px-6 md:pt-20 lg:h-[max(31rem,60svh)] lg:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
+      <div className="container mx-auto grid gap-3 px-4 pt-7 md:gap-8 md:px-6 md:pt-20 lg:h-[max(31rem,60svh)] lg:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
-          <h2 className="font-heading text-[clamp(3.5rem,8.5vw,8.5rem)] leading-[0.95] tracking-[-0.025em]">
+          <h2 className="font-heading text-[clamp(3.25rem,8.5vw,8.5rem)] leading-[0.95] tracking-[-0.025em]">
             Pick a <em>tulip</em>
           </h2>
-          <p className="mt-5 max-w-[26rem] leading-relaxed md:text-lg">
-            Every flower in this garden is a piece from the shop, in its own
-            color. Choose one, or let the garden choose three for you.
+          <p className="mt-3 max-w-[26rem] leading-normal md:mt-5 md:text-lg md:leading-relaxed">
+            Each one is a piece from the shop. Tap a flower, or let the garden
+            choose three.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          {/* On phones the buttons sit among the stems, near the thumb. */}
+          <div className="mt-7 flex flex-wrap gap-3 max-md:absolute max-md:inset-x-4 max-md:bottom-8 max-md:z-20 max-md:justify-center max-md:gap-2">
             <Button
               size="lg"
-              className="h-13 rounded-full px-8 text-base"
-              onClick={() => setPicked((last) => pickBouquet(pieces, last))}
+              className="h-13 rounded-full px-8 text-base max-md:px-5"
+              onClick={() => {
+                buzz([10, 40, 18]);
+                setPicked((last) => pickBouquet(pieces, last));
+              }}
             >
-              {bouquet ? "Pick another bouquet" : "Pick me a bouquet"}
+              {bouquet ? "Pick another" : "Pick me a bouquet"}
             </Button>
             {bouquet && (
               <Button
                 size="lg"
                 variant="outline"
-                className="h-13 rounded-full bg-background px-8 text-base"
+                className="h-13 rounded-full bg-background px-8 text-base max-md:px-5"
                 onClick={addBouquet}
               >
-                Add all three, ${total.toFixed(2)}
+                Add all, ${total.toFixed(2)}
               </Button>
             )}
           </div>
@@ -197,7 +238,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
 
         <div
           aria-live="polite"
-          className="flex h-[21rem] items-center justify-center md:h-[26rem] lg:h-full"
+          className="relative z-10 flex h-[13.25rem] items-center justify-center md:h-[26rem] lg:h-full"
         >
           {chosen.length > 0 && (
             <ul
@@ -208,8 +249,8 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
                   key={picked.join() + piece.id}
                   className={`garden-pick min-w-0 ${
                     bouquet
-                      ? `flex-1 ${i === 1 ? "" : "mt-8 md:mt-16"}`
-                      : "w-56 md:w-72 lg:w-[min(23rem,40svh)]"
+                      ? `flex-1 ${i === 1 ? "" : "mt-4 md:mt-16"}`
+                      : "w-full md:w-72 lg:w-[min(23rem,40svh)]"
                   }`}
                   style={
                     {
@@ -218,9 +259,12 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
                     } as CSSProperties
                   }
                 >
-                  <Link href={`/product/${piece.slug}`} className="group block">
+                  <Link
+                    href={`/product/${piece.slug}`}
+                    className={`group ${bouquet ? "block" : "flex items-center gap-4 md:block"}`}
+                  >
                     <span
-                      className="petal-mask relative block aspect-square"
+                      className={`petal-mask relative block aspect-square ${bouquet ? "" : "w-[11.5rem] shrink-0 md:w-auto"}`}
                       style={{ backgroundColor: piece.petals[0] }}
                     >
                       <Image
@@ -235,16 +279,18 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
                         className="object-cover object-top origin-[100%_0] scale-125 transition-transform duration-700 group-hover:scale-[1.32]"
                       />
                     </span>
-                    <span
-                      className={`mt-3 block font-heading leading-tight underline-offset-4 group-hover:underline ${
-                        bouquet ? "text-base md:text-xl" : "text-xl md:text-2xl"
-                      }`}
-                    >
-                      {piece.name}
-                    </span>
-                    <span className="mt-1 block text-sm tabular-nums md:text-base">
-                      ${piece.price.toFixed(2)}
-                      {bouquet && piece.color && `, ${piece.color}`}
+                    <span className="block min-w-0">
+                      <span
+                        className={`mt-3 block font-heading leading-tight underline-offset-4 group-hover:underline ${
+                          bouquet ? "text-base md:text-xl" : "text-xl md:text-2xl"
+                        }`}
+                      >
+                        {piece.name}
+                      </span>
+                      <span className="mt-1 block text-sm tabular-nums md:text-base">
+                        ${piece.price.toFixed(2)}
+                        {bouquet && piece.color && `, ${piece.color}`}
+                      </span>
                     </span>
                   </Link>
                 </li>
@@ -258,7 +304,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
         <ul
           ref={fieldRef}
           aria-label="Flowers"
-          className="relative flex h-[20rem] w-max min-w-full items-end px-6 md:h-[24rem] lg:px-10"
+          className="relative flex h-[clamp(12.5rem,100svh-30.75rem,21rem)] w-max min-w-full items-end px-6 md:h-[24rem] lg:px-10"
         >
           {pieces.map((piece, i) => {
             const isPicked = picked.includes(piece.id);
@@ -277,7 +323,10 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
                     type="button"
                     aria-pressed={isPicked}
                     aria-label={`${piece.name}, $${piece.price.toFixed(2)}`}
-                    onClick={() => setPicked([piece.id])}
+                    onClick={() => {
+                      buzz();
+                      setPicked([piece.id]);
+                    }}
                     className="flower group absolute inset-0 origin-bottom outline-none"
                     style={
                       {
@@ -299,7 +348,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
 }
 
 /** The logo's petals, upright on a stem that runs down out of view. */
-function Flower({ petals, flip }: { petals: [string, string]; flip: boolean }) {
+export function Flower({ petals, flip }: { petals: [string, string]; flip: boolean }) {
   return (
     <svg
       viewBox="0 0 400 1000"

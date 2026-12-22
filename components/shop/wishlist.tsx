@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Heart } from "lucide-react";
+import { buzz } from "@/lib/haptics";
 
 const KEY = "bloom-wishlist";
 const listeners = new Set<() => void>();
@@ -32,9 +33,9 @@ function parse(raw: string): string[] {
   }
 }
 
-function toggle(id: string) {
-  const ids = parse(read());
-  const next = ids.includes(id) ? ids.filter((i) => i !== id) : [id, ...ids];
+export function setSaved(id: string, saved: boolean) {
+  const others = parse(read()).filter((i) => i !== id);
+  const next = saved ? [id, ...others] : others;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
@@ -73,8 +74,11 @@ export function WishlistButton({
       aria-pressed={saved}
       aria-label={`Save ${name}`}
       onClick={() => {
-        if (!saved) setBursts((n) => n + 1);
-        toggle(productId);
+        if (!saved) {
+          setBursts((n) => n + 1);
+          buzz();
+        }
+        setSaved(productId, !saved);
       }}
       className={`relative flex size-11 items-center justify-center rounded-full transition-colors ${className}`}
     >

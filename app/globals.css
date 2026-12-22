@@ -509,3 +509,58 @@ details > summary::-webkit-details-marker {
     animation-fill-mode: both;
   }
 }
+.garden[data-away] .flower {
+  animation-play-state: paused;
+}
+
+/* The bars stay put, above the page that is opening. */
+.site-header {
+  view-transition-name: site-header;
+}
+.tab-bar {
+  view-transition-name: tab-bar;
+}
+::view-transition-group(site-header),
+::view-transition-group(tab-bar) {
+  z-index: 2;
+}
+
+/* The swipe deck. The script sets how far the top card has been pulled. */
+.swipe-stage {
+  --dx: 0px;
+  --dy: 0px;
+  --pull: 0;
+  --reveal: 0;
+}
+.swipe-card {
+  transform: translateY(calc((1 - var(--reveal)) * 0.9rem))
+    scale(calc(0.94 + var(--reveal) * 0.06));
+  transform-origin: 50% 100%;
+}
+.swipe-card + .swipe-card + .swipe-card {
+  transform: translateY(0.9rem) scale(0.94);
+}
+.swipe-card[data-top] {
+  transform: translate(var(--dx), var(--dy)) rotate(calc(var(--pull) * 12deg));
+}
+.swipe-save {
+  opacity: calc(var(--pull) * 1.6);
+  transform: translate(-50%, -50%) scale(calc(0.4 + var(--pull) * 0.7))
+    rotate(calc((1 - var(--pull)) * -60deg));
+}
+.swipe-skip {
+  opacity: calc(var(--pull) * -0.45);
+}
+@keyframes sprout {
+  from {
+    transform: translateY(100%) scale(0.2);
+  }
+}
+.sprout {
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sprout {
+    animation: sprout 0.6s cubic-bezier(0.34, 1.6, 0.5, 1) backwards;
+  }
+}

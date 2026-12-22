@@ -1,6 +1,9 @@
 /** Folds a photo into a petal and flies it to the bag icon in the header. */
 export async function flyToBag(photo: HTMLImageElement | null | undefined) {
-  const bag = document.querySelector("[data-bag]")?.getBoundingClientRect();
+  // The header and the tab bar both have a bag; only one is ever on show.
+  const bag = [...document.querySelectorAll("[data-bag]")]
+    .map((el) => el.getBoundingClientRect())
+    .find((box) => box.width > 0);
   const from = photo?.getBoundingClientRect();
   if (
     !photo ||

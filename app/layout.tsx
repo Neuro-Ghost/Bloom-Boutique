@@ -6,6 +6,7 @@ import { CartProvider } from "@/components/shop/cart-provider";
 import { Navbar } from "@/components/shop/navbar";
 import { CartDrawer } from "@/components/shop/cart-drawer";
 import { PageBloom } from "@/components/shop/page-bloom";
+import { TabBar } from "@/components/shop/tab-bar";
 import { StoreOnly } from "@/components/shop/store-only";
 import { Footer } from "@/components/shop/footer";
 import { MessageButton } from "@/components/shop/message-button";
@@ -66,7 +67,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
         <CartProvider>
           <StoreOnly>
-            <Navbar />
+            <Navbar channel={channel} />
             <CartDrawer />
           </StoreOnly>
           <main className="flex-1">
@@ -74,6 +75,7 @@ export default async function RootLayout({
           </main>
           <StoreOnly>
             <Footer settings={settings} />
+            <TabBar />
           </StoreOnly>
           <Toaster position="top-center" richColors />
           {channel && <MessageButton channel={channel} />}

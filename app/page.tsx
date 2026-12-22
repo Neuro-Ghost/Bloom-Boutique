@@ -2,23 +2,20 @@ import Link from "next/link";
 import type { Product } from "@prisma/client";
 import { ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { colorGroups, parseColorHexes, parseDualHexes } from "@/lib/colors";
-import { firstAvailableVariant } from "@/lib/stock";
+import { colorGroups } from "@/lib/colors";
+import { photosOf, toPieces } from "@/lib/garden";
 import { DELIVERY_ZONES } from "@/lib/delivery";
-import { parseList, PLACEHOLDER_IMAGE } from "@/lib/product";
+import { parseList } from "@/lib/product";
 import { getSettings } from "@/lib/settings";
 import { BloomHero, type HeroPanel } from "@/components/shop/bloom-hero";
 import { CategoryIndex } from "@/components/shop/category-index";
 import { ColorStory, type ColorChapter } from "@/components/shop/color-story";
-import { Garden, type GardenPiece } from "@/components/shop/garden";
+import { Garden } from "@/components/shop/garden";
 import { Lookbook } from "@/components/shop/lookbook";
 import { ProductCard } from "@/components/shop/product-card";
 import { Reveal } from "@/components/shop/reveal";
 
 export const revalidate = 30;
-
-const photosOf = (product: { images: string }) =>
-  parseList(product.images).filter((image) => image !== PLACEHOLDER_IMAGE);
 
 type Piece = Pick<
   Product,
@@ -53,38 +50,6 @@ function getColorChapters(products: Piece[]): ColorChapter[] {
     }))
     .filter((chapter) => chapter.pieces.length > 0)
     .sort((a, b) => b.pieces.length - a.pieces.length);
-}
-
-/** One flower per product, in the color that would go in the bag. */
-function getGarden(products: (Product & { category: { name: string } | null })[]) {
-  return products
-    .filter((p) => !p.soldOut)
-    .flatMap((p): GardenPiece[] => {
-      const { size, color } = firstAvailableVariant(
-        p,
-        parseList(p.sizes),
-        parseList(p.colors)
-      );
-      const byColor = JSON.parse(p.colorImages || "{}") as Record<string, string>;
-      const photo = byColor[color] || photosOf(p)[0];
-      if (!photo) return [];
-      return [
-        {
-          id: p.id,
-          slug: p.slug,
-          name: p.name,
-          price: p.price,
-          photo,
-          category: p.category?.name ?? "",
-          petals: color
-            ? parseDualHexes(color, parseColorHexes(p.colorHexes))
-            : ["#f6c3a8", "#fbe0d1"],
-          size: size || undefined,
-          color: color || undefined,
-        },
-      ];
-    })
-    .slice(0, 24);
 }
 
 /** Lays the catalogue out so the same photo never appears twice on the page. */
@@ -151,7 +116,7 @@ async function getHomeData() {
     looks,
     tiles,
     chapters: getColorChapters(all),
-    garden: getGarden(all),
+    garden: toPieces(all).slice(0, 24),
     settings,
   };
 }

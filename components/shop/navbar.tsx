@@ -12,14 +12,18 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import type { MessageChannel } from "@/lib/contact";
 import { DELIVERY_ZONES } from "@/lib/delivery";
+import { hasTabBar } from "@/lib/tab-bar";
 import { useCart } from "./cart-provider";
+import { ChannelIcon } from "./message-button";
 import { Tulip } from "./tulip";
 import { useWishlist } from "./wishlist";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
+  { href: "/swipe", label: "Swipe" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
@@ -41,18 +45,24 @@ function Logo({ onClick }: { onClick?: () => void }) {
   );
 }
 
-export function Navbar() {
+export function Navbar({ channel }: { channel: MessageChannel | null }) {
   const { totalItems, setOpen } = useCart();
   const saved = useWishlist().length;
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
+  // On phones the tab bar already has these.
+  const inTabBar = hasTabBar(pathname) ? "max-lg:hidden" : "";
 
   return (
     <>
-      <p className="bg-primary px-4 py-2 text-center text-xs text-primary-foreground sm:text-sm">
+      <p
+        className={`bg-primary px-4 py-2 text-center text-xs text-primary-foreground sm:text-sm ${
+          pathname === "/swipe" ? "max-lg:hidden" : ""
+        }`}
+      >
         Delivery across Lebanon from ${LOWEST_FEE}. Pay cash on arrival.
       </p>
-      <header className="sticky top-0 z-50 w-full border-b bg-background">
+      <header className="site-header sticky top-0 z-50 w-full border-b bg-background">
         <div className="container mx-auto flex h-17 items-center px-2 md:px-6 lg:gap-12">
           <div className="lg:hidden">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -120,15 +130,34 @@ export function Navbar() {
               className={buttonVariants({
                 variant: "ghost",
                 size: "icon",
-                className: "hidden sm:inline-flex",
+                className: inTabBar ? "" : "max-sm:hidden",
               })}
             >
               <Search className="size-5" />
             </Link>
+            {channel && inTabBar && (
+              <a
+                href={channel.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Message us on ${channel.label}`}
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "icon",
+                  className: "lg:hidden",
+                })}
+              >
+                <ChannelIcon channel={channel} />
+              </a>
+            )}
             <Link
               href="/wishlist"
               aria-label={`Saved pieces, ${saved}`}
-              className={buttonVariants({ variant: "ghost", size: "icon" })}
+              className={buttonVariants({
+                variant: "ghost",
+                size: "icon",
+                className: inTabBar,
+              })}
             >
               <Heart className={`size-5 ${saved > 0 ? "fill-accent" : ""}`} />
             </Link>
@@ -138,7 +167,7 @@ export function Navbar() {
               size="icon"
               aria-label={`Open bag, ${totalItems} ${totalItems === 1 ? "item" : "items"}`}
               onClick={() => setOpen(true)}
-              className="relative"
+              className={`relative ${inTabBar}`}
             >
               <ShoppingBag className="size-5" />
               {totalItems > 0 && (
