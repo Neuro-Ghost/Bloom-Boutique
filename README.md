@@ -15,7 +15,7 @@ A full-stack e-commerce website for Bloom Boutique, a Lebanon-based modest women
 
 - Next.js 16 (App Router) + React 19 + TypeScript
 - Tailwind CSS v4 + shadcn/ui (`base-nova` style)
-- Prisma ORM (SQLite locally, PostgreSQL in production)
+- Prisma ORM (PostgreSQL)
 - Auth.js (NextAuth v5) credentials provider
 - Zod validation
 - Vercel Blob (uploads) + Resend (order emails)
@@ -28,10 +28,17 @@ A full-stack e-commerce website for Bloom Boutique, a Lebanon-based modest women
    npm install
    ```
 
-2. Set up the database and seed sample data:
+2. Create a `.env` file. Any PostgreSQL database works; `npx prisma dev -d -n bloom -P 51214` starts a local one.
 
    ```bash
-   npx prisma migrate dev
+   DATABASE_URL="postgres://postgres:postgres@localhost:51214/template1?sslmode=disable&pgbouncer=true&connection_limit=1"
+   AUTH_SECRET="any-long-random-string"
+   ```
+
+   Then create the tables and seed sample data:
+
+   ```bash
+   npx prisma migrate deploy
    npm run seed
    ```
 
@@ -83,7 +90,7 @@ public/
 
 ## Deployment
 
-1. **Database (Supabase)** — create a project, copy the connection string into `DATABASE_URL`, switch the Prisma provider to `postgresql` in `prisma/schema.prisma`, then run `npx prisma db push && npm run seed`.
+1. **Database (Supabase)** — create a project, copy the connection string into `DATABASE_URL`, then run `npx prisma migrate deploy && npm run seed`. If the database was created earlier with `prisma db push`, run `npx prisma migrate resolve --applied 0_init` once instead of the first command.
 2. **Image uploads (Vercel Blob)** — create a Blob store in the Vercel dashboard and set `BLOB_READ_WRITE_TOKEN`. Without it, uploads fall back to the local `public/uploads` directory (development only).
 3. **Order emails (Resend)** — create a Resend account, set `RESEND_API_KEY`, and set a contact email in Admin → Settings. Each new order sends an email to that address; without the key, orders still save normally.
 4. **Vercel** — import the repo and set environment variables: `DATABASE_URL`, `NEXTAUTH_URL` (your production domain), `NEXTAUTH_SECRET` (generate with `openssl rand -base64 32`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`.

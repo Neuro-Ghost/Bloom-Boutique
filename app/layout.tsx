@@ -4,6 +4,8 @@ import { ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/components/shop/cart-provider";
 import { Navbar } from "@/components/shop/navbar";
+import { CartDrawer } from "@/components/shop/cart-drawer";
+import { StoreOnly } from "@/components/shop/store-only";
 import { Footer } from "@/components/shop/footer";
 import { InstagramButton } from "@/components/shop/instagram-button";
 import { getSettings } from "@/lib/settings";
@@ -60,9 +62,14 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
         <CartProvider>
-          <Navbar />
+          <StoreOnly>
+            <Navbar />
+            <CartDrawer />
+          </StoreOnly>
           <main className="flex-1">{children}</main>
-          <Footer settings={settings} />
+          <StoreOnly>
+            <Footer settings={settings} />
+          </StoreOnly>
           <Toaster position="top-center" richColors />
           {settings.instagramUrl && <InstagramButton url={settings.instagramUrl} />}
         </CartProvider>

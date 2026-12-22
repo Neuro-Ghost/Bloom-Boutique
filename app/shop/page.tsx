@@ -27,16 +27,8 @@ export default async function ShopPage() {
   const { products, categories } = await getShopData();
 
   return (
-    <section className="container mx-auto px-4 py-12 md:px-6">
-      <div className="mb-10 text-center">
-        <h1 className="font-heading text-3xl font-bold md:text-4xl">
-          Shop All
-        </h1>
-        <p className="mt-2 font-heading italic text-muted-foreground">
-          Discover our curated collection of modest fashion
-        </p>
-      </div>
-      <Suspense fallback={<div>Loading...</div>}>
+    <section className="container mx-auto px-4 py-10 md:px-6 md:py-16">
+      <Suspense fallback={null}>
         <ShopContent products={products} categories={categories} />
       </Suspense>
     </section>

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -7,6 +9,7 @@ import { z } from "zod";
 import { DELIVERY_ZONES } from "@/lib/delivery";
 import { validateCoupon } from "@/lib/coupons";
 import { ordersLimiter, getIP } from "@/lib/ratelimit";
+import { OrderError, priceItems, roundMoney, takeStock } from "@/lib/orders";
 
 const escapeHtml = (s: string) =>
   s
@@ -18,9 +21,8 @@ const escapeHtml = (s: string) =>
 
 const orderItemSchema = z.object({
   productId: z.string().min(1),
-  name: z.string().min(1),
   price: z.number().positive(),
-  quantity: z.number().int().positive(),
+  quantity: z.number().int().positive().max(99),
   size: z.string().optional(),
   color: z.string().optional(),
 });
@@ -35,7 +37,7 @@ const orderSchema = z.object({
   address: z.string().min(1),
   city: z.string().min(1),
   notes: z.string().optional(),
-  items: z.array(orderItemSchema).min(1),
+  items: z.array(orderItemSchema).min(1).max(50),
   deliveryZone: z.enum(["beirut", "outside"]),
   couponCode: z.string().optional(),
 });
@@ -47,7 +49,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status");
 
-  const where: any = {};
+  const where: Prisma.OrderWhereInput = {};
   if (status) where.status = status;
 
   const orders = await prisma.order.findMany({
@@ -81,9 +83,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = orderSchema.parse(body);
 
-    const itemsTotal = parsed.items.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
+    const items = await priceItems(parsed.items);
+    const itemsTotal = roundMoney(
+      items.reduce((sum, item) => sum + item.price * item.quantity, 0)
     );
     const deliveryFee = DELIVERY_ZONES[parsed.deliveryZone].fee;
 
@@ -96,43 +98,43 @@ export async function POST(request: NextRequest) {
       if (!result.valid) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
-      discountAmount = result.coupon!.discountAmount;
+      discountAmount = roundMoney(result.coupon!.discountAmount);
       couponCode = result.coupon!.code;
       couponId = result.coupon!.id;
     }
 
-    const order = await prisma.order.create({
-      data: {
-        customerName: parsed.customerName,
-        customerPhone: parsed.customerPhone,
-        customerEmail: parsed.customerEmail,
-        address: parsed.address,
-        city: parsed.city,
-        notes: parsed.notes,
-        deliveryZone: parsed.deliveryZone,
-        deliveryFee,
-        discountAmount,
-        couponCode,
-        couponId,
-        total: itemsTotal - discountAmount + deliveryFee,
-        items: {
-          create: parsed.items.map((item) => ({
-            productId: item.productId,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            size: item.size,
-            color: item.color,
-          })),
+    const order = await prisma.$transaction(async (tx) => {
+      await takeStock(tx, items);
+      return tx.order.create({
+        data: {
+          customerName: parsed.customerName,
+          customerPhone: parsed.customerPhone,
+          customerEmail: parsed.customerEmail,
+          address: parsed.address,
+          city: parsed.city,
+          notes: parsed.notes,
+          deliveryZone: parsed.deliveryZone,
+          deliveryFee,
+          discountAmount,
+          couponCode,
+          couponId,
+          total: roundMoney(itemsTotal - discountAmount + deliveryFee),
+          items: {
+            create: items,
+          },
         },
-      },
-      include: { items: true },
+        include: { items: true },
+      });
     });
+
+    // Stock may have run out, so refresh the cached storefront pages.
+    revalidatePath("/");
+    revalidatePath("/shop");
 
     try {
       if (process.env.RESEND_API_KEY) {
         const resend = new Resend(process.env.RESEND_API_KEY);
-        const itemsHtml = parsed.items
+        const itemsHtml = items
           .map((item) => {
             const variant = [
               item.size ? `Size: ${escapeHtml(item.size)}` : "",
@@ -201,10 +203,15 @@ export async function POST(request: NextRequest) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    if (error instanceof OrderError) {
+      return NextResponse.json(
+        { error: error.message, prices: error.prices },
+        { status: 409 }
+      );
+    }
     console.error("Order creation error:", error);
-    const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: "Failed to create order", details: message },
+      { error: "Failed to create order" },
       { status: 500 }
     );
   }

@@ -19,7 +19,25 @@ const SWATCH_FALLBACKS: Record<string, string> = {
   Green: "#2d6a4f",
   Grey: "#9e9e9e",
   Olive: "#6b8e23",
+  Blush: "#f2c4b8",
+  Sage: "#a3b096",
+  Ivory: "#f8f3e6",
+  Taupe: "#a08c7d",
+  Camel: "#c19a6b",
+  Mocha: "#7b5a45",
+  Navy: "#1e3a5f",
+  Gray: "#9e9e9e",
+  Purple: "#6d4c8c",
+  Lilac: "#c8b2d9",
+  Yellow: "#f0d264",
+  Orange: "#e08a45",
+  Blue: "#3f6fa8",
+  Brick: "#a4492f",
 };
+
+const SWATCHES_BY_NAME = new Map(
+  Object.entries(SWATCH_FALLBACKS).map(([name, hex]) => [name.toLowerCase(), hex])
+);
 
 const NEUTRAL_FALLBACK = "#9ca3af";
 
@@ -39,8 +57,7 @@ export function resolveSwatch(
   colorHexes: Record<string, string> | null | undefined,
 ): string {
   if (colorHexes?.[color]) return colorHexes[color];
-  if (SWATCH_FALLBACKS[color]) return SWATCH_FALLBACKS[color];
-  return NEUTRAL_FALLBACK;
+  return SWATCHES_BY_NAME.get(color.trim().toLowerCase()) ?? NEUTRAL_FALLBACK;
 }
 
 export function resolveSwatchStyle(

@@ -1,12 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "./product-card";
-import { Reveal } from "./reveal";
 import { Product, Category } from "@prisma/client";
 
 interface ShopContentProps {
@@ -16,8 +15,8 @@ interface ShopContentProps {
 
 const SORTS = [
   { value: "newest", label: "Newest" },
-  { value: "price-low", label: "Price ↑" },
-  { value: "price-high", label: "Price ↓" },
+  { value: "price-low", label: "Lowest price" },
+  { value: "price-high", label: "Highest price" },
 ] as const;
 
 type SortValue = (typeof SORTS)[number]["value"];
@@ -28,8 +27,15 @@ export function ShopContent({ products, categories }: ShopContentProps) {
   const searchParams = useSearchParams();
 
   const category = searchParams.get("category") || "all";
-  const [search, setSearch] = useState("");
+  const query = searchParams.get("q");
+  const [search, setSearch] = useState(query ?? "");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<SortValue>("newest");
+
+  // The search icon in the header links here with ?q=
+  useEffect(() => {
+    if (query !== null) searchRef.current?.focus();
+  }, [query]);
 
   const stockedCategories = useMemo(
     () =>
@@ -114,14 +120,28 @@ export function ShopContent({ products, categories }: ShopContentProps) {
 
   return (
     <>
+      <header className="mb-8 md:mb-12">
+        <h1 className="font-heading text-4xl md:text-6xl">
+          {activeCategory?.name ?? "The collection"}
+        </h1>
+        {activeCategory?.description && (
+          <p className="mt-3 max-w-prose text-muted-foreground md:text-lg">
+            {activeCategory.description}
+          </p>
+        )}
+      </header>
+
       <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div className="relative w-full md:max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search products..."
+            ref={searchRef}
+            type="search"
+            aria-label="Search products"
+            placeholder="Search the shop"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="rounded-full pl-10"
+            className="rounded-full bg-card pl-10"
           />
         </div>
         <div className="flex items-center gap-1 md:gap-2">
@@ -145,6 +165,7 @@ export function ShopContent({ products, categories }: ShopContentProps) {
 
       <div
         ref={barRef}
+        role="group"
         aria-label="Filter by category"
         className="no-scrollbar relative -mx-4 mb-8 flex items-center gap-1 overflow-x-auto px-4 md:mx-0 md:px-0"
       >
@@ -181,23 +202,15 @@ export function ShopContent({ products, categories }: ShopContentProps) {
         })}
       </div>
 
-      {activeCategory && (
-        <div className="mb-8">
-          <h2 className="font-heading text-2xl font-bold md:text-3xl">
-            {activeCategory.name}
-          </h2>
-          {activeCategory.description && (
-            <p className="mt-1 font-heading italic text-muted-foreground">
-              {activeCategory.description}
-            </p>
-          )}
-        </div>
-      )}
+      <p aria-live="polite" className="mb-6 text-sm text-muted-foreground">
+        {filteredProducts.length}{" "}
+        {filteredProducts.length === 1 ? "piece" : "pieces"}
+      </p>
 
       {filteredProducts.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-muted-foreground">
-            No products found. Try a different search or category.
+            Nothing matches that. Try another word or category.
           </p>
           <Button
             variant="outline"
@@ -207,15 +220,13 @@ export function ShopContent({ products, categories }: ShopContentProps) {
               selectCategory("all");
             }}
           >
-            Clear Filters
+            Show everything
           </Button>
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {filteredProducts.map((product, i) => (
-            <Reveal key={product.id} delay={Math.min(i, 7) * 60}>
-              <ProductCard product={product} />
-            </Reveal>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+          {filteredProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}

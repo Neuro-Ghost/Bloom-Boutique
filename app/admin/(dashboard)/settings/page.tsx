@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ImageUpload } from "@/components/admin/image-upload";
 import { toast } from "sonner";
 
 interface Settings {
@@ -14,6 +15,7 @@ interface Settings {
   instagramUrl: string;
   contactEmail: string;
   address: string;
+  heroImage: string;
 }
 
 const defaultSettings: Settings = {
@@ -22,6 +24,7 @@ const defaultSettings: Settings = {
   instagramUrl: "",
   contactEmail: "",
   address: "",
+  heroImage: "",
 };
 
 export default function AdminSettingsPage() {
@@ -140,6 +143,19 @@ export default function AdminSettingsPage() {
                   setSettings({ ...settings, instagramUrl: e.target.value })
                 }
                 className="rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Home Page Photo</Label>
+              <p className="text-sm text-muted-foreground">
+                Shown full width at the top of the home page. A wide photo with
+                the model on the right works best.
+              </p>
+              <ImageUpload
+                images={settings.heroImage ? [settings.heroImage] : []}
+                onChange={(images) =>
+                  setSettings({ ...settings, heroImage: images.at(-1) ?? "" })
+                }
               />
             </div>
             <Button type="submit" className="rounded-full" disabled={saving}>

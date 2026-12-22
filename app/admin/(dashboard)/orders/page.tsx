@@ -55,12 +55,15 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<OrderWithItems | null>(null);
 
-  const fetchOrders = async () => {
-    const response = await fetch("/api/orders");
-    const data = await response.json();
-    setOrders(data);
-    setLoading(false);
-  };
+  const fetchOrders = () =>
+    fetch("/api/orders")
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to load orders");
+        return response.json();
+      })
+      .then(setOrders)
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     fetchOrders();

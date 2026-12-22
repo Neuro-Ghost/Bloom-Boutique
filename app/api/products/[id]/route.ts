@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -43,7 +44,7 @@ export async function GET(
       include: { category: true },
     });
 
-    if (!product) {
+    if (!product || (!product.active && (await requireAdmin()))) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
@@ -85,7 +86,7 @@ export async function PATCH(
       ...rest
     } = parsed;
 
-    const data: any = { ...rest };
+    const data: Prisma.ProductUncheckedUpdateInput = { ...rest };
 
     if (parsed.slug !== undefined) {
       const nextSlug = parsed.slug.trim();

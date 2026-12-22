@@ -1,228 +1,235 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Heart, Sparkles, Truck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
+import { DELIVERY_ZONES } from "@/lib/delivery";
+import { firstImage, PLACEHOLDER_IMAGE } from "@/lib/product";
 import { getSettings } from "@/lib/settings";
 import { ProductCard } from "@/components/shop/product-card";
-import { SaleSlider } from "@/components/shop/sale-slider";
 import { Reveal } from "@/components/shop/reveal";
+import { Tulip } from "@/components/shop/tulip";
 
 export const revalidate = 30;
 
 async function getHomeData() {
-  const featuredProducts = await prisma.product.findMany({
-    where: { active: true, featured: true },
-    include: { category: true },
-    take: 4,
-    orderBy: { createdAt: "desc" },
-  });
+  const [featured, sale, categories, settings] = await Promise.all([
+    prisma.product.findMany({
+      where: { active: true },
+      include: { category: true },
+      take: 4,
+      orderBy: [{ soldOut: "asc" }, { featured: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.product.findMany({
+      where: { active: true, onSale: true, soldOut: false },
+      include: { category: true },
+      take: 4,
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.category.findMany({
+      where: { products: { some: { active: true } } },
+      include: {
+        products: {
+          where: { active: true, images: { not: "[]" } },
+          select: { images: true },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { name: "asc" },
+    }),
+    getSettings(),
+  ]);
 
-  const saleProducts = await prisma.product.findMany({
-    where: { active: true, onSale: true },
-    include: { category: true },
-    take: 6,
-    orderBy: { createdAt: "desc" },
-  });
+  return { featured, sale, categories, settings };
+}
 
-  const categories = await prisma.category.findMany({
-    where: { products: { some: { active: true } } },
-    orderBy: { name: "asc" },
-  });
-
-  const settings = await getSettings();
-
-  return { featuredProducts, saleProducts, categories, settings };
+function SectionHeading({
+  title,
+  href,
+  linkLabel,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-1 md:mb-10">
+      <h2 className="font-heading text-3xl md:text-5xl">{title}</h2>
+      <Link
+        href={href}
+        className="group inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline"
+      >
+        {linkLabel}
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+      </Link>
+    </div>
+  );
 }
 
 export default async function HomePage() {
-  const { featuredProducts, saleProducts, categories, settings } = await getHomeData();
+  const { featured, sale, categories, settings } = await getHomeData();
+  const photo = settings.heroImage;
 
   return (
     <>
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-secondary/50">
-        <div className="container mx-auto px-4 py-8 md:px-6 md:py-28">
-          <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-12">
-            <div className="space-y-3 text-center lg:text-left">
-              <span className="inline-block animate-in fade-in slide-in-from-bottom-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary duration-500">
-                New Collection
-              </span>
-              <h1
-                className="animate-in fade-in slide-in-from-bottom-4 font-heading text-3xl font-bold leading-tight text-foreground duration-700 md:text-5xl lg:text-6xl"
-                style={{ animationDelay: "100ms" }}
-              >
-                Dress Modestly,
-                <br />
-                <span className="italic text-primary">Bloom Beautifully</span>
-              </h1>
-              <p
-                className="mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 text-sm text-muted-foreground duration-700 lg:mx-0"
-                style={{ animationDelay: "200ms" }}
-              >
-                {settings.storeTagline}. Elegant, feminine pieces designed for
-                the modern woman who values grace and modesty.
-              </p>
-              <div
-                className="flex animate-in fade-in slide-in-from-bottom-4 flex-col gap-2 duration-700 sm:flex-row sm:justify-center lg:justify-start"
-                style={{ animationDelay: "300ms" }}
-              >
-                <Link
-                  href="/shop"
-                  className={buttonVariants({
-                    size: "default",
-                    className: "w-full rounded-full sm:w-auto",
-                  })}
-                >
-                  Shop Now
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-                <Link
-                  href="/about"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "default",
-                    className: "w-full rounded-full border-primary/30 sm:w-auto",
-                  })}
-                >
-                  Our Story
-                </Link>
-              </div>
-            </div>
-            <div className="relative mx-auto w-full max-w-md lg:max-w-full">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 blur-3xl" />
-              <div className="relative">
-                <SaleSlider products={saleProducts} />
-              </div>
-            </div>
+      <section className="relative isolate overflow-hidden bg-accent">
+        {photo ? (
+          <>
+            <Image
+              src={photo}
+              alt=""
+              fill
+              preload
+              sizes="100vw"
+              className="-z-10 object-cover object-[70%_center]"
+            />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/25 to-transparent md:bg-gradient-to-r" />
+          </>
+        ) : (
+          <Tulip
+            animate
+            className="absolute -right-24 -bottom-40 -z-10 h-[34rem] text-primary [--petal:#fbe0d1] sm:-right-10 md:right-[4%] md:-bottom-56 md:h-[58rem]"
+          />
+        )}
+        <div
+          className={`container mx-auto flex min-h-[78svh] flex-col px-4 py-12 md:min-h-[42rem] md:justify-center md:px-6 ${
+            photo ? "justify-end text-white" : "justify-start"
+          }`}
+        >
+          <h1 className="max-w-[11ch] font-heading text-[clamp(2.9rem,9vw,7rem)] leading-[1.02] tracking-[-0.02em]">
+            Dress modestly, <em>bloom beautifully</em>
+          </h1>
+          <p className="mt-5 max-w-[24rem] text-base leading-relaxed md:text-lg">
+            Feminine, graceful pieces chosen in Lebanon and delivered to your
+            door.
+          </p>
+          <div className="mt-8">
+            <Link
+              href="/shop"
+              className={buttonVariants({
+                size: "lg",
+                className: "h-13 rounded-full px-8 text-base",
+              })}
+            >
+              Shop the collection
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Featured Products */}
-      {featuredProducts.length > 0 && (
-        <section className="bg-secondary/20 py-16">
-          <div className="container mx-auto px-4 md:px-6">
-            <Reveal>
-              <div className="mb-10 flex items-end justify-between">
-                <div>
-                  <h2 className="font-heading text-3xl font-bold">
-                    Featured Pieces
-                  </h2>
-                  <p className="mt-2 font-heading italic text-muted-foreground">
-                    Handpicked favorites this season
-                  </p>
-                </div>
-                <Link
-                  href="/shop"
-                  className={buttonVariants({
-                    variant: "ghost",
-                    className: "hidden sm:flex",
-                  })}
-                >
-                  View All
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </div>
-            </Reveal>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {featuredProducts.map((product, i) => (
-                <Reveal key={product.id} delay={i * 75} className="h-full">
-                  <ProductCard product={product} />
-                </Reveal>
+      {featured.length > 0 && (
+        <section className="container mx-auto px-4 py-16 md:px-6 md:py-24">
+          <SectionHeading
+            title="Our favorites"
+            href="/shop"
+            linkLabel="See everything"
+          />
+          <Reveal>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+              {featured.map((product) => (
+                <ProductCard key={product.id} product={product} />
               ))}
             </div>
+          </Reveal>
+        </section>
+      )}
+
+      {categories.length > 0 && (
+        <section className="container mx-auto px-4 pb-16 md:px-6 md:pb-24">
+          <h2 className="mb-8 font-heading text-3xl md:mb-10 md:text-5xl">
+            Shop by category
+          </h2>
+          <Reveal>
+            <div className="flex flex-wrap gap-3 md:gap-4">
+              {categories.map((category, i) => {
+                const own = category.products[0];
+                const image = category.image || (own && firstImage(own));
+                const hasPhoto = image && image !== PLACEHOLDER_IMAGE;
+                return (
+                  <Link
+                    key={category.id}
+                    href={`/shop?category=${category.slug}`}
+                    className={`group relative isolate flex h-60 min-w-[calc(50%-0.375rem)] flex-1 items-end overflow-hidden rounded-xl p-4 md:h-[28rem] md:min-w-56 md:p-6 ${
+                      hasPhoto
+                        ? "text-white"
+                        : i % 2 === 0
+                          ? "bg-secondary"
+                          : "bg-accent"
+                    }`}
+                  >
+                    {hasPhoto ? (
+                      <>
+                        <Image
+                          src={image}
+                          alt=""
+                          fill
+                          sizes="(min-width: 768px) 25vw, 50vw"
+                          className="-z-10 object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/65 to-transparent to-60%" />
+                      </>
+                    ) : (
+                      <Tulip className="absolute -top-6 -right-10 -z-10 h-56 text-ring transition-transform duration-700 group-hover:-translate-y-2 md:-top-10 md:h-[24rem]" />
+                    )}
+                    <h3 className="font-heading text-2xl underline-offset-8 group-hover:underline md:text-4xl">
+                      {category.name}
+                    </h3>
+                  </Link>
+                );
+              })}
+            </div>
+          </Reveal>
+        </section>
+      )}
+
+      {sale.length > 0 && (
+        <section className="bg-secondary">
+          <div className="container mx-auto px-4 py-16 md:px-6 md:py-24">
+            <SectionHeading title="On sale now" href="/shop" linkLabel="Shop all" />
+            <Reveal>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+                {sale.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </Reveal>
           </div>
         </section>
       )}
 
-      {/* Features */}
-      <section className="border-y border-border bg-background">
-        <Reveal>
-          <div className="container mx-auto px-4 py-10 md:px-6">
-            <div className="grid gap-6 sm:grid-cols-3">
-              <div className="flex items-center gap-4 rounded-2xl bg-secondary/30 p-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                  <Heart className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium">Curated Styles</p>
-                  <p className="text-sm text-muted-foreground">
-                    Modest & feminine
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4 rounded-2xl bg-secondary/30 p-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                  <Truck className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium">Local Delivery</p>
-                  <p className="text-sm text-muted-foreground">Across Lebanon</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4 rounded-2xl bg-secondary/30 p-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                  <Sparkles className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium">Quality Fabrics</p>
-                  <p className="text-sm text-muted-foreground">
-                    Comfort guaranteed
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* Categories */}
-      <section className="container mx-auto px-4 py-16 md:px-6">
-        <Reveal>
-          <div className="mb-10 text-center">
-            <h2 className="font-heading text-3xl font-bold">Shop by Category</h2>
-            <p className="mt-2 font-heading italic text-muted-foreground">
-              Find your perfect modest look
+      <section className="border-t">
+        <div className="container mx-auto grid gap-10 px-4 py-16 md:px-6 md:py-24 lg:grid-cols-2 lg:gap-20">
+          <div>
+            <h2 className="max-w-[16ch] font-heading text-3xl leading-tight text-balance md:text-5xl">
+              Chosen with care, for you
+            </h2>
+            <p className="mt-5 max-w-prose leading-relaxed text-muted-foreground md:text-lg">
+              Soft fabrics, graceful silhouettes and details that make you feel
+              beautiful inside and out. {settings.storeName} is for women who
+              want to feel feminine, confident and true to themselves.
             </p>
+            <Link
+              href="/about"
+              className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4 hover:text-primary"
+            >
+              Read our story
+            </Link>
           </div>
-        </Reveal>
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((category, i) => (
-            <Reveal key={category.id} delay={i * 75} className="h-full">
-              <Link
-                href={`/shop?category=${category.slug}`}
-                className="group relative block h-full overflow-hidden rounded-2xl bg-secondary/30 p-6 text-center transition-all hover:bg-secondary/50"
-              >
-                <div className="mb-4 flex h-20 items-center justify-center">
-                  {category.image ? (
-                    <Image
-                      src={category.image}
-                      alt={category.name}
-                      width={80}
-                      height={80}
-                      className="rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                      <Sparkles className="h-6 w-6 text-primary" />
-                    </div>
-                  )}
-                </div>
-                <h3 className="font-heading text-lg font-semibold transition-colors group-hover:text-primary">
-                  {category.name}
-                </h3>
-                {category.description && (
-                  <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
-                    {category.description}
-                  </p>
-                )}
-              </Link>
-            </Reveal>
-          ))}
+          <dl className="divide-y self-center border-y">
+            {Object.values(DELIVERY_ZONES).map((zone) => (
+              <div key={zone.label} className="flex justify-between gap-6 py-4">
+                <dt>Delivery {zone.label.toLowerCase().replace("beirut", "Beirut")}</dt>
+                <dd className="font-medium tabular-nums">${zone.fee.toFixed(2)}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-6 py-4">
+              <dt>Payment</dt>
+              <dd className="font-medium">Cash on delivery</dd>
+            </div>
+          </dl>
         </div>
       </section>
-
     </>
   );
 }

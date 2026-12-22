@@ -8,7 +8,7 @@ const createSchema = z.object({
   discountPercent: z.number().int().min(1).max(100),
 });
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const unauthorized = await requireAdmin();
   if (unauthorized) return unauthorized;
 

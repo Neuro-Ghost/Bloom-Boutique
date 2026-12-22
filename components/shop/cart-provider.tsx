@@ -30,6 +30,10 @@ interface CartContextType {
     color?: string
   ) => void;
   clearCart: () => void;
+  updatePrices: (prices: Record<string, number>) => void;
+  isOpen: boolean;
+  setOpen: (open: boolean) => void;
+  loaded: boolean;
   totalItems: number;
   subtotal: number;
 }
@@ -39,10 +43,13 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [isOpen, setOpen] = useState(false);
 
+  // The cart lives in localStorage, which only exists after hydration.
   useEffect(() => {
     try {
       const saved = localStorage.getItem("bloom-cart");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (saved) setItems(JSON.parse(saved));
     } catch {
       // ignore
@@ -110,6 +117,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = () => setItems([]);
 
+  const updatePrices = (prices: Record<string, number>) =>
+    setItems((prev) =>
+      prev.map((i) =>
+        i.productId in prices ? { ...i, price: prices[i.productId] } : i
+      )
+    );
+
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
@@ -121,6 +135,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removeItem,
         updateQuantity,
         clearCart,
+        updatePrices,
+        isOpen,
+        setOpen,
+        loaded,
         totalItems,
         subtotal,
       }}

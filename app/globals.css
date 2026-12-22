@@ -50,23 +50,23 @@
 
 :root {
   --background: #FFFBF7;
-  --foreground: #4A3F35;
+  --foreground: #3A2C22;
   --card: #FFFFFF;
-  --card-foreground: #4A3F35;
+  --card-foreground: #3A2C22;
   --popover: #FFFFFF;
-  --popover-foreground: #4A3F35;
-  --primary: #C89F7B;
+  --popover-foreground: #3A2C22;
+  --primary: #7A5233;
   --primary-foreground: #FFFFFF;
-  --secondary: #FDF1EA;
-  --secondary-foreground: #4A3F35;
-  --muted: #F8EDE6;
-  --muted-foreground: #8B7D6B;
-  --accent: #EAC8A3;
-  --accent-foreground: #4A3F35;
-  --destructive: #E57373;
-  --border: #F3E5D8;
-  --input: #F3E5D8;
-  --ring: #C89F7B;
+  --secondary: #FCEDE4;
+  --secondary-foreground: #3A2C22;
+  --muted: #F7EAE1;
+  --muted-foreground: #735F4E;
+  --accent: #F6C3A8;
+  --accent-foreground: #3A2C22;
+  --destructive: #B3413A;
+  --border: #EBDACC;
+  --input: #DCC6B4;
+  --ring: #A67C52;
   --chart-1: #C89F7B;
   --chart-2: #EAC8A3;
   --chart-3: #F3E5D8;
@@ -74,11 +74,11 @@
   --chart-5: #8B7355;
   --radius: 0.75rem;
   --sidebar: #FFFBF7;
-  --sidebar-foreground: #4A3F35;
-  --sidebar-primary: #C89F7B;
+  --sidebar-foreground: #3A2C22;
+  --sidebar-primary: #7A5233;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #FDF1EA;
-  --sidebar-accent-foreground: #4A3F35;
+  --sidebar-accent-foreground: #3A2C22;
   --sidebar-border: #F3E5D8;
   --sidebar-ring: #C89F7B;
 }
@@ -210,4 +210,40 @@
   .drawer-item {
     opacity: 1;
   }
+}
+
+/* The logo draws itself in once: stems first, then the petals fill. */
+@keyframes tulip-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tulip-petals {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tulip-draw .tulip-line {
+    stroke-dasharray: 1;
+    animation: tulip-line 1.8s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  }
+  .tulip-draw .tulip-petals {
+    animation: tulip-petals 0.8s ease 1.3s backwards;
+  }
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
 }

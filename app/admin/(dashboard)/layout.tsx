@@ -11,6 +11,7 @@ import {
   FolderKanban,
   ShoppingBag,
   Settings,
+  Tag,
 } from "lucide-react";
 
 const navItems = [
@@ -18,6 +19,7 @@ const navItems = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: FolderKanban },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
+  { href: "/admin/coupons", label: "Coupons", icon: Tag },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -84,7 +86,7 @@ export default async function AdminLayout({
               />
               <span className="font-heading font-semibold">Admin</span>
             </Link>
-            <div className="flex items-center gap-2">
+            <div className="no-scrollbar flex min-w-0 items-center overflow-x-auto">
               {navItems.map((item) => (
                 <Link
                   key={item.href}

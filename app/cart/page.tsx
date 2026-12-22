@@ -18,7 +18,7 @@ export default function CartPage() {
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-secondary">
           <ShoppingBag className="h-8 w-8 text-primary" />
         </div>
-        <h1 className="mt-6 font-heading text-2xl font-bold">Your cart is empty</h1>
+        <h1 className="mt-6 font-heading text-2xl font-bold">Your bag is empty</h1>
         <p className="mt-2 text-muted-foreground">
           Discover beautiful modest pieces made for you.
         </p>
@@ -34,9 +34,9 @@ export default function CartPage() {
 
   return (
     <div className="container mx-auto px-4 pt-8 pb-32 md:px-6 md:pt-12 lg:py-12">
-      <h1 className="font-heading text-3xl font-bold">Shopping Cart</h1>
+      <h1 className="font-heading text-3xl font-bold">Your bag</h1>
       <p className="mt-2 text-muted-foreground">
-        {items.length} {items.length === 1 ? "item" : "items"} in your cart
+        {items.length} {items.length === 1 ? "item" : "items"} in your bag
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-3">

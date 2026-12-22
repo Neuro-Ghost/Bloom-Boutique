@@ -40,12 +40,15 @@ export default function AdminCouponsPage() {
   });
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const fetchCoupons = async () => {
-    const response = await fetch("/api/coupons");
-    const data = await response.json();
-    setCoupons(data);
-    setLoading(false);
-  };
+  const fetchCoupons = () =>
+    fetch("/api/coupons")
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to load coupons");
+        return response.json();
+      })
+      .then(setCoupons)
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     fetchCoupons();

@@ -6,6 +6,8 @@ export interface SiteSettings {
   contactEmail: string;
   address: string;
   instagramUrl: string;
+  /** Full-width photo on the home page; the logo artwork is shown when empty. */
+  heroImage: string;
 }
 
 const defaultSettings: SiteSettings = {
@@ -14,6 +16,7 @@ const defaultSettings: SiteSettings = {
   contactEmail: "",
   address: "Lebanon",
   instagramUrl: "https://www.instagram.com/bloom.byreem/",
+  heroImage: "",
 };
 
 export async function getSettings(): Promise<SiteSettings> {

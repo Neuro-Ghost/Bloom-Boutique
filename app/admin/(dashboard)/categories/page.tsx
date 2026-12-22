@@ -20,7 +20,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { ImageUpload } from "@/components/admin/image-upload";
 import { Plus, Pencil, Trash2 } from "lucide-react";
@@ -38,12 +37,15 @@ export default function AdminCategoriesPage() {
   });
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const fetchCategories = async () => {
-    const response = await fetch("/api/categories");
-    const data = await response.json();
-    setCategories(data);
-    setLoading(false);
-  };
+  const fetchCategories = () =>
+    fetch("/api/categories")
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to load categories");
+        return response.json();
+      })
+      .then(setCategories)
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     fetchCategories();

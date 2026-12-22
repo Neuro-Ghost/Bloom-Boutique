@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -38,7 +39,12 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search");
   const activeOnly = searchParams.get("activeOnly") !== "false";
 
-  const where: any = {};
+  if (!activeOnly) {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+  }
+
+  const where: Prisma.ProductWhereInput = {};
   if (activeOnly) where.active = true;
   if (category) where.category = { slug: category };
   if (featured === "true") where.featured = true;

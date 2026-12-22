@@ -1,392 +1,289 @@
 "use client";
 
-import { useState } from "react";
+import { ReactNode, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Minus, Plus, ShoppingBag, ArrowLeft } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { toast } from "sonner";
-import { useCart } from "./cart-provider";
-import { ProductCard } from "./product-card";
-import { MobileActionBar } from "./mobile-action-bar";
-import {
-  colorAvailable,
-  firstAvailableVariant,
-  variantAvailable,
-} from "@/lib/stock";
+import { ChevronDown, Minus, Plus } from "lucide-react";
 import { Product, Category } from "@prisma/client";
+import { Button } from "@/components/ui/button";
+import { DELIVERY_ZONES } from "@/lib/delivery";
+import { parseList, PLACEHOLDER_IMAGE } from "@/lib/product";
+import { useCart } from "./cart-provider";
+import { MobileActionBar } from "./mobile-action-bar";
+import { Price } from "./price";
+import { ProductCard } from "./product-card";
+import { useVariant, VariantPicker } from "./variant-picker";
 
-interface ProductDetailProps {
-  product: Product & { category: Category | null };
-  relatedProducts: (Product & { category: Category | null })[];
-}
-
+type ProductWithCategory = Product & { category: Category | null };
 type MeasurementRow = { label: string; value: string };
 
-export function ProductDetail({ product, relatedProducts }: ProductDetailProps) {
-  const { addItem } = useCart();
-  const images = JSON.parse(product.images || "[]") as string[];
-  const sizes = JSON.parse(product.sizes || "[]") as string[];
-  const colors = JSON.parse(product.colors || "[]") as string[];
+function Panel({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={open} className="group border-b">
+      <summary className="flex min-h-14 cursor-pointer items-center justify-between font-medium">
+        {title}
+        <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="pb-5 leading-relaxed text-muted-foreground">{children}</div>
+    </details>
+  );
+}
+
+export function ProductDetail({
+  product,
+  relatedProducts,
+}: {
+  product: ProductWithCategory;
+  relatedProducts: ProductWithCategory[];
+}) {
+  const { addItem, setOpen } = useCart();
+  const variant = useVariant(product);
+  const [quantity, setQuantity] = useState(1);
+  const [slide, setSlide] = useState(0);
+  const galleryRef = useRef<HTMLUListElement>(null);
+
   const colorImages = JSON.parse(product.colorImages || "{}") as Record<string, string>;
   const measurements = JSON.parse(product.measurements || "[]") as MeasurementRow[];
+  const images = [
+    ...new Set([...parseList(product.images), ...Object.values(colorImages)]),
+  ].filter(Boolean);
+  if (images.length === 0) images.push(PLACEHOLDER_IMAGE);
 
-  const initialVariant = firstAvailableVariant(product, sizes, colors);
+  // Stock 0 on a product that is not sold out means nobody counted it.
+  const maxQuantity = product.stock > 0 ? product.stock : 99;
+  const { soldOut, size, color } = variant;
+  const buttonLabel = soldOut ? "Sold out" : "Add to bag";
 
-  const [selectedImage, setSelectedImage] = useState(images[0] || "/placeholder-product.svg");
-  const [selectedSize, setSelectedSize] = useState(initialVariant.size);
-  const [selectedColor, setSelectedColor] = useState(initialVariant.color);
-  const [quantity, setQuantity] = useState(1);
-
-  const soldOut = product.soldOut;
-  const selectionSoldOut = !variantAvailable(
-    product,
-    selectedSize || undefined,
-    selectedColor || undefined
-  );
-  const cannotBuy = soldOut || selectionSoldOut;
-  const selectionLabel = [selectedColor, selectedSize].filter(Boolean).join(" / ");
-
-  const handleColorChange = (color: string) => {
-    setSelectedColor(color);
-    if (colorImages[color]) setSelectedImage(colorImages[color]);
-
-    if (!variantAvailable(product, selectedSize || undefined, color)) {
-      const nextSize = sizes.find((size) => variantAvailable(product, size, color));
-      if (nextSize) setSelectedSize(nextSize);
+  const showImage = (index: number) => {
+    const gallery = galleryRef.current;
+    const target = gallery?.children[index] as HTMLElement | undefined;
+    if (!gallery || !target) return;
+    if (gallery.scrollWidth > gallery.clientWidth) {
+      gallery.scrollTo({ left: target.offsetLeft, behavior: "smooth" });
+    } else {
+      target.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   };
 
-  const handleAddToCart = () => {
-    if (soldOut) {
-      toast.error("This product is sold out");
-      return;
-    }
-    if (sizes.length > 0 && !selectedSize) {
-      toast.error("Please select a size");
-      return;
-    }
-    if (colors.length > 0 && !selectedColor) {
-      toast.error("Please select a color");
-      return;
-    }
-    if (selectionSoldOut) {
-      toast.error(`${selectionLabel} is sold out`);
-      return;
-    }
+  const pickColor = (next: string) => {
+    variant.setColor(next);
+    const index = images.indexOf(colorImages[next]);
+    if (index >= 0) showImage(index);
+  };
 
+  const addToBag = () => {
     addItem({
       productId: product.id,
       slug: product.slug,
       name: product.name,
       price: product.price,
-      image: selectedImage,
+      image: (color && colorImages[color]) || images[0],
       quantity,
-      size: selectedSize || undefined,
-      color: selectedColor || undefined,
+      size,
+      color,
     });
-
-    toast.success("Added to cart", {
-      description: `${product.name} (${quantity})`,
-    });
+    setOpen(true);
   };
 
   return (
-    <div className="container mx-auto px-4 pt-6 pb-32 md:px-6 md:pt-12 lg:py-12">
-      <Link
-        href="/shop"
-        className={buttonVariants({
-          variant: "ghost",
-          className: "mb-4 -ml-3 text-muted-foreground",
-        })}
+    <div className="container mx-auto pb-32 md:px-6 md:pt-8 lg:pb-24">
+      <nav
+        aria-label="Breadcrumb"
+        className="hidden items-center gap-2 pb-4 text-sm text-muted-foreground md:flex"
       >
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Shop
-      </Link>
+        <Link href="/shop" className="inline-flex min-h-11 items-center hover:underline">
+          Shop
+        </Link>
+        {product.category && (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link
+              href={`/shop?category=${product.category.slug}`}
+              className="inline-flex min-h-11 items-center hover:underline"
+            >
+              {product.category.name}
+            </Link>
+          </>
+        )}
+      </nav>
 
-      {/* Mobile header so name and price land above the fold */}
-      <div className="mb-5 lg:hidden">
-        <p className="text-sm text-muted-foreground">
-          {product.category?.name || "Bloom Boutique"}
-        </p>
-        <h1 className="mt-1 font-heading text-2xl leading-tight font-bold">
-          {product.name}
-        </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-xl font-semibold text-foreground">
-            ${product.price.toFixed(2)}
-          </span>
-          {product.onSale && product.comparePrice && product.comparePrice > product.price && (
-            <span className="text-base text-muted-foreground line-through">
-              ${product.comparePrice.toFixed(2)}
-            </span>
-          )}
-          {product.onSale && (
-            <Badge className="bg-primary text-primary-foreground">Sale</Badge>
-          )}
-          {soldOut && <Badge variant="outline">Sold Out</Badge>}
-          {!soldOut && product.stock <= 3 && product.stock > 0 && (
-            <Badge variant="secondary">Only {product.stock} left</Badge>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="relative">
+          <ul
+            ref={galleryRef}
+            onScroll={(e) =>
+              setSlide(
+                Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth)
+              )
+            }
+            className={`no-scrollbar relative flex snap-x snap-mandatory overflow-x-auto lg:grid lg:gap-3 lg:overflow-visible ${
+              images.length > 1 ? "lg:grid-cols-2" : ""
+            }`}
+          >
+            {images.map((image, i) => (
+              <li
+                key={image}
+                className={`relative aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-secondary md:rounded-xl ${
+                  images.length % 2 === 1 && i === 0 && images.length > 1
+                    ? "lg:col-span-2"
+                    : ""
+                }`}
+              >
+                <Image
+                  src={image}
+                  alt={
+                    images.length > 1
+                      ? `${product.name}, photo ${i + 1} of ${images.length}`
+                      : product.name
+                  }
+                  fill
+                  preload={i === 0}
+                  sizes="(min-width: 1024px) 55vw, 100vw"
+                  className="object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+          {images.length > 1 && (
+            <p
+              aria-hidden="true"
+              className="absolute right-4 bottom-4 rounded-full bg-background px-3 py-1 text-xs tabular-nums lg:hidden"
+            >
+              {slide + 1} / {images.length}
+            </p>
           )}
         </div>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
-        {/* Images */}
-        <div className="min-w-0 space-y-4">
-          <div className="relative mx-auto aspect-[4/5] max-h-[56vh] w-full overflow-hidden rounded-2xl bg-muted lg:aspect-[3/4] lg:max-h-none">
-            <Image
-              src={selectedImage}
-              alt={product.name}
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-              priority
+        <div className="px-4 pt-6 md:px-0 lg:sticky lg:top-24 lg:self-start lg:pt-0">
+          <h1 className="font-heading text-3xl leading-tight text-balance md:text-5xl">
+            {product.name}
+          </h1>
+          <Price product={product} className="mt-3 text-xl" />
+          {!product.soldOut && product.stock > 0 && product.stock <= 3 && (
+            <p className="mt-2 font-medium text-destructive">
+              Only {product.stock} left
+            </p>
+          )}
+          {product.description && (
+            <p className="mt-5 max-w-prose leading-relaxed text-muted-foreground">
+              {product.description}
+            </p>
+          )}
+
+          <div className="mt-8">
+            <VariantPicker
+              product={product}
+              variant={{ ...variant, setColor: pickColor }}
             />
           </div>
-          {images.length > 1 && (
-            <div className="flex gap-3 overflow-x-auto pb-2">
-              {images.map((image, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => setSelectedImage(image)}
-                  className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
-                    selectedImage === image
-                      ? "border-primary"
-                      : "border-transparent"
-                  }`}
-                >
-                  <Image
-                    src={image}
-                    alt={`${product.name} ${index + 1}`}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Details */}
-        <div className="flex flex-col gap-6 lg:block lg:space-y-6">
-          <div className="hidden lg:block">
-            <p className="text-sm text-muted-foreground">
-              {product.category?.name || "Bloom Boutique"}
-            </p>
-            <h1 className="mt-2 font-heading text-3xl font-bold md:text-4xl">
-              {product.name}
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="text-2xl font-semibold text-foreground">
-                ${product.price.toFixed(2)}
-              </span>
-              {product.onSale && product.comparePrice && product.comparePrice > product.price && (
-                <span className="text-lg text-muted-foreground line-through">
-                  ${product.comparePrice.toFixed(2)}
-                </span>
-              )}
-              {product.onSale && (
-                <Badge className="bg-primary text-primary-foreground">Sale</Badge>
-              )}
-              {soldOut && <Badge variant="outline">Sold Out</Badge>}
-              {!soldOut && product.stock <= 3 && product.stock > 0 && (
-                <Badge variant="secondary">Only {product.stock} left</Badge>
-              )}
-            </div>
-          </div>
-
-          <p className="order-3 leading-relaxed text-muted-foreground">
-            {product.description || "No description available."}
-          </p>
-
-          <Separator className="order-4" />
-
-          {/* Colors */}
-          {colors.length > 0 && (
-            <div>
-              <p className="mb-3 font-medium">
-                Color {selectedColor && `- ${selectedColor}`}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {colors.map((color) => {
-                  const available = colorAvailable(product, color, sizes);
-                  return (
-                    <button
-                      key={color}
-                      type="button"
-                      disabled={!available}
-                      aria-pressed={selectedColor === color}
-                      onClick={() => handleColorChange(color)}
-                      className={`min-h-11 rounded-full border px-4 py-2 text-sm transition-all ${
-                        !available
-                          ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-50 line-through"
-                          : selectedColor === color
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-white hover:border-primary/50"
-                      }`}
-                    >
-                      {color}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Sizes */}
-          {sizes.length > 0 && (
-            <div>
-              <p className="mb-3 font-medium">
-                Size {selectedSize && `- ${selectedSize}`}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {sizes.map((size) => {
-                  const available = variantAvailable(
-                    product,
-                    size,
-                    selectedColor || undefined
-                  );
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      disabled={!available}
-                      aria-pressed={selectedSize === size}
-                      onClick={() => setSelectedSize(size)}
-                      className={`min-h-11 rounded-full border px-4 py-2 text-sm transition-all ${
-                        !available
-                          ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-50 line-through"
-                          : selectedSize === size
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-white hover:border-primary/50"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {(soldOut || selectionSoldOut) && (
-            <p className="text-sm text-muted-foreground">
-              {soldOut
-                ? "This product is currently sold out."
-                : `${selectionLabel} is sold out.`}
-            </p>
-          )}
-
-          {/* Quantity & Add to Cart */}
-          <div className="order-5 flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-center rounded-full border border-border bg-white">
+          <div className="mt-8 flex gap-3">
+            <div className="flex items-center rounded-full border border-input">
               <button
                 type="button"
                 aria-label="Decrease quantity"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-11 w-11 items-center justify-center rounded-l-full text-muted-foreground hover:bg-muted"
+                disabled={quantity <= 1}
+                onClick={() => setQuantity((q) => q - 1)}
+                className="flex size-12 items-center justify-center disabled:opacity-35"
               >
-                <Minus className="h-4 w-4" />
+                <Minus className="size-4" />
               </button>
-              <span className="flex h-11 w-12 items-center justify-center font-medium">
+              <span aria-live="polite" className="w-6 text-center tabular-nums">
                 {quantity}
               </span>
               <button
                 type="button"
                 aria-label="Increase quantity"
+                disabled={quantity >= maxQuantity}
                 onClick={() => setQuantity((q) => q + 1)}
-                className="flex h-11 w-11 items-center justify-center rounded-r-full text-muted-foreground hover:bg-muted"
+                className="flex size-12 items-center justify-center disabled:opacity-35"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="size-4" />
               </button>
             </div>
-
             <Button
               size="lg"
-              className="hidden flex-1 rounded-full lg:flex"
-              disabled={cannotBuy}
-              onClick={handleAddToCart}
+              className="hidden flex-1 rounded-full text-base lg:flex"
+              disabled={soldOut}
+              onClick={addToBag}
             >
-              <ShoppingBag className="mr-2 h-4 w-4" />
-              {cannotBuy ? "Sold Out" : "Add to Cart"}
+              {buttonLabel}
             </Button>
+          </div>
+
+          <div className="mt-10 border-t">
+            {measurements.length > 0 && (
+              <Panel title="Measurements" open>
+                <p className="text-sm">
+                  Measured flat, edge to edge on one side.
+                </p>
+                <dl className="mt-3 divide-y">
+                  {measurements.map((row, i) => (
+                    <div key={i} className="flex justify-between gap-4 py-2">
+                      <dt>{row.label}</dt>
+                      <dd className="font-medium text-foreground tabular-nums">
+                        {row.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
+            )}
+            {(product.fabric || product.careInstructions) && (
+              <Panel title="Fabric and care">
+                {product.fabric && <p>{product.fabric}</p>}
+                {product.careInstructions && (
+                  <p className="mt-2 whitespace-pre-line">
+                    {product.careInstructions}
+                  </p>
+                )}
+              </Panel>
+            )}
+            <Panel title="Delivery and returns">
+              <p>
+                {Object.values(DELIVERY_ZONES)
+                  .map((z) => `${z.label}: $${z.fee.toFixed(2)}.`)
+                  .join(" ")}{" "}
+                Pay cash when your order arrives.
+              </p>
+              <p className="mt-2">
+                All sales are final, so please check your size before ordering.{" "}
+                <Link href="/contact" className="underline underline-offset-4">
+                  Ask us about sizing
+                </Link>
+              </p>
+            </Panel>
           </div>
         </div>
       </div>
 
-      {/* Fabric, care and measurements */}
-      {(product.fabric || product.careInstructions || measurements.length > 0) && (
-        <div className="mt-12 rounded-2xl border border-border bg-white p-5 md:p-6">
-          <h2 className="font-heading text-lg font-bold">Product Details</h2>
-          <dl className="mt-4 space-y-4 text-sm">
-            {product.fabric && (
-              <div>
-                <dt className="font-medium text-foreground">Fabric</dt>
-                <dd className="mt-1 leading-relaxed text-muted-foreground">
-                  {product.fabric}
-                </dd>
-              </div>
-            )}
-            {product.careInstructions && (
-              <div>
-                <dt className="font-medium text-foreground">Care Instructions</dt>
-                <dd className="mt-1 whitespace-pre-line leading-relaxed text-muted-foreground">
-                  {product.careInstructions}
-                </dd>
-              </div>
-            )}
-            {measurements.length > 0 && (
-              <div>
-                <dt className="font-medium text-foreground">Flat Lay Measurements</dt>
-                <dd className="mt-0.5 text-xs text-muted-foreground">
-                  Measured edge-to-edge on one side
-                </dd>
-                <dd className="mt-2">
-                  <ul className="divide-y divide-border rounded-xl border border-border">
-                    {measurements.map((row, index) => (
-                      <li
-                        key={`${row.label}-${index}`}
-                        className="flex items-baseline justify-between gap-4 px-3 py-2"
-                      >
-                        <span className="text-muted-foreground">{row.label}</span>
-                        <span className="font-medium text-foreground">
-                          {row.value}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-            )}
-          </dl>
-        </div>
-      )}
-
-      {/* Related Products */}
       {relatedProducts.length > 0 && (
-        <div className="mt-20">
-          <h2 className="mb-8 font-heading text-2xl font-bold">
-            You May Also Like
+        <section className="mt-20 px-4 md:mt-28 md:px-0">
+          <h2 className="mb-8 font-heading text-3xl md:text-4xl">
+            You may also like
           </h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
             {relatedProducts.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       <MobileActionBar
-        summaryLabel="Price"
-        summaryValue={`$${product.price.toFixed(2)}`}
-        actionLabel={cannotBuy ? "Sold Out" : "Add to Cart"}
-        disabled={cannotBuy}
-        onAction={handleAddToCart}
+        summaryLabel={[color, size].filter(Boolean).join(", ") || "Price"}
+        summaryValue={`$${(product.price * quantity).toFixed(2)}`}
+        actionLabel={buttonLabel}
+        disabled={soldOut}
+        onAction={addToBag}
       />
     </div>
   );

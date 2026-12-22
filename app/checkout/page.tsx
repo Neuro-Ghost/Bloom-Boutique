@@ -17,7 +17,7 @@ import { DELIVERY_ZONES, DeliveryZone } from "@/lib/delivery";
 import { toast } from "sonner";
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, clearCart, updatePrices } = useCart();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone | null>(null);
@@ -38,13 +38,16 @@ export default function CheckoutPage() {
   });
 
   const deliveryFee = deliveryZone ? DELIVERY_ZONES[deliveryZone].fee : 0;
-  const discountAmount = appliedCoupon?.discountAmount || 0;
+  // Worked out from the percentage so it stays right if the cart changes.
+  const discountAmount = appliedCoupon
+    ? Math.round(subtotal * appliedCoupon.discountPercent) / 100
+    : 0;
   const total = subtotal - discountAmount + deliveryFee;
 
   if (items.length === 0) {
     return (
       <div className="container mx-auto px-4 py-24 text-center md:px-6">
-        <h1 className="font-heading text-2xl font-bold">Your cart is empty</h1>
+        <h1 className="font-heading text-2xl font-bold">Your bag is empty</h1>
         <p className="mt-2 text-muted-foreground">
           Add some items before checking out.
         </p>
@@ -109,7 +112,6 @@ export default function CheckoutPage() {
           couponCode: appliedCoupon?.code,
           items: items.map((item) => ({
             productId: item.productId,
-            name: item.name,
             price: item.price,
             quantity: item.quantity,
             size: item.size,
@@ -121,9 +123,10 @@ export default function CheckoutPage() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.prices) updatePrices(data.prices);
         const message = Array.isArray(data.error)
           ? data.error.map((issue: { message?: string }) => issue.message).join(". ")
-          : data.error || data.details || "Failed to place order";
+          : data.error || "Failed to place order";
         throw new Error(message);
       }
 
@@ -148,7 +151,7 @@ export default function CheckoutPage() {
         })}
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Cart
+        Back to bag
       </Link>
 
       <h1 className="font-heading text-3xl font-bold">Checkout</h1>
@@ -382,7 +385,7 @@ export default function CheckoutPage() {
               {appliedCoupon && (
                 <div className="flex justify-between text-sm text-primary">
                   <span>Discount ({appliedCoupon.code})</span>
-                  <span>-${appliedCoupon.discountAmount.toFixed(2)}</span>
+                  <span>-${discountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm">
