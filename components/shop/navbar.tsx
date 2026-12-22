@@ -133,6 +133,7 @@ export function Navbar() {
               <Heart className={`size-5 ${saved > 0 ? "fill-accent" : ""}`} />
             </Link>
             <Button
+              data-bag
               variant="ghost"
               size="icon"
               aria-label={`Open bag, ${totalItems} ${totalItems === 1 ? "item" : "items"}`}

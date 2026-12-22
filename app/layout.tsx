@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/components/shop/cart-provider";
 import { Navbar } from "@/components/shop/navbar";
 import { CartDrawer } from "@/components/shop/cart-drawer";
+import { PageBloom } from "@/components/shop/page-bloom";
 import { StoreOnly } from "@/components/shop/store-only";
 import { Footer } from "@/components/shop/footer";
 import { MessageButton } from "@/components/shop/message-button";
@@ -68,7 +69,9 @@ export default async function RootLayout({
             <Navbar />
             <CartDrawer />
           </StoreOnly>
-          <main className="flex-1">{children}</main>
+          <main className="flex-1">
+            <PageBloom>{children}</PageBloom>
+          </main>
           <StoreOnly>
             <Footer settings={settings} />
           </StoreOnly>

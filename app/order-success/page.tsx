@@ -3,6 +3,7 @@ import Link from "next/link";
 import { messageChannel, withText } from "@/lib/contact";
 import { getSettings } from "@/lib/settings";
 import { buttonVariants } from "@/components/ui/button";
+import { PetalRain } from "@/components/shop/petal-rain";
 import { Tulip } from "@/components/shop/tulip";
 
 export const metadata: Metadata = {
@@ -26,7 +27,8 @@ export default async function OrderSuccessPage({
         animate
         className="absolute -right-24 -bottom-48 -z-10 h-[34rem] text-primary [--petal:#fbe0d1] md:right-[6%] md:h-[50rem]"
       />
-      <div className="container mx-auto flex min-h-[82svh] flex-col items-start px-4 py-14 md:justify-center md:px-6">
+      <PetalRain />
+      <div className="relative container mx-auto flex min-h-[82svh] flex-col items-start px-4 py-14 md:justify-center md:px-6">
         <h1 className="max-w-[12ch] font-heading text-5xl leading-[1.05] md:text-7xl">
           Thank you, your order is in
         </h1>

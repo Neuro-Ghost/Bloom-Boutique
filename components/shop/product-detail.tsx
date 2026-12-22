@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { withText, type MessageChannel } from "@/lib/contact";
 import { parseColorHexes, parseDualHexes } from "@/lib/colors";
 import { DELIVERY_ZONES } from "@/lib/delivery";
+import { flyToBag } from "@/lib/fly-to-bag";
 import { parseList, PLACEHOLDER_IMAGE } from "@/lib/product";
 import { useCart } from "./cart-provider";
 import { Lightbox } from "./lightbox";
@@ -86,7 +87,14 @@ export function ProductDetail({
     if (index >= 0) showImage(index);
   };
 
-  const addToBag = () => {
+  const addToBag = async () => {
+    const gallery = galleryRef.current;
+    // The slide on show on phones, else the first photo still in view.
+    const photos = [...(gallery?.querySelectorAll("img") ?? [])];
+    const photo =
+      gallery && gallery.scrollWidth > gallery.clientWidth
+        ? photos[slide]
+        : photos.find((img) => img.getBoundingClientRect().bottom > 200);
     addItem({
       productId: product.id,
       slug: product.slug,
@@ -97,6 +105,7 @@ export function ProductDetail({
       size,
       color,
     });
+    await flyToBag(photo);
     setOpen(true);
   };
 
