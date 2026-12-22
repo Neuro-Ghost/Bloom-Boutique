@@ -33,6 +33,8 @@ A full-stack e-commerce website for Bloom Boutique, a Lebanon-based modest women
    ```bash
    DATABASE_URL="postgres://postgres:postgres@localhost:51214/template1?sslmode=disable&pgbouncer=true&connection_limit=1"
    AUTH_SECRET="any-long-random-string"
+   ADMIN_EMAIL="your admin email"
+   ADMIN_PASSWORD="a strong password"
    ```
 
    Then create the tables and seed sample data:
@@ -50,20 +52,13 @@ A full-stack e-commerce website for Bloom Boutique, a Lebanon-based modest women
 
 4. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Default Admin Credentials
-
-- **URL**: [http://localhost:3000/admin/login](http://localhost:3000/admin/login)
-- **Email**: `admin@bloombyreem.com`
-- **Password**: `bloom123`
-
-You can change the default credentials by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables before running `npm run seed`. **Change these before going live.**
-
 ## Available Scripts
 
 - `npm run dev` — start development server
 - `npm run build` — create production build
 - `npm run start` — start production server
 - `npm run seed` — seed the database with sample categories, products, and admin user
+- `npm run update:admin` — change the admin login to `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 - `npm run lint` — run ESLint
 
 ## Project Structure
