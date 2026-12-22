@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
 } from "react";
@@ -31,6 +32,22 @@ export interface GardenPiece {
 // Repeats every seven flowers, so the field looks grown rather than arranged.
 const HEIGHTS = [76, 56, 86, 64, 93, 50, 80];
 const REACH = 190;
+
+const FIREFLIES = Array.from({ length: 16 }, (_, i) => ({
+  left: `${(i * 61 + 7) % 96}%`,
+  top: `${30 + ((i * 37) % 55)}%`,
+  "--fly-x": `${((i * 29) % 90) - 45}px`,
+  "--fly-y": `${-30 - ((i * 43) % 70)}px`,
+  animationDuration: `${5 + (i % 5) * 1.3}s, ${1.7 + (i % 4) * 0.6}s`,
+  animationDelay: `${-i * 1.1}s, ${-i * 0.7}s`,
+}));
+
+const never = () => () => {};
+/** Whether it is dark outside for whoever is looking. */
+const isLate = () => {
+  const hour = new Date().getHours();
+  return hour >= 18 || hour < 6;
+};
 
 /** The brightest flower, which starts out picked. */
 function brightest(pieces: GardenPiece[]): string[] {
@@ -67,10 +84,16 @@ function pickBouquet(pieces: GardenPiece[], previous: string[]): string[] {
   return picked.map((p) => p.id);
 }
 
-/** Every flower is a product. They lean away from the pointer and spring back. */
+/**
+ * Every flower is a product. They lean away from the pointer and spring back.
+ * After dark, or at a tap on the sun, the garden sleeps until a flower is woken.
+ */
 export function Garden({ pieces }: { pieces: GardenPiece[] }) {
   const { addItem, setOpen } = useCart();
   const [picked, setPicked] = useState(() => brightest(pieces));
+  const late = useSyncExternalStore(never, isLate, () => false);
+  const [chosenNight, setChosenNight] = useState<boolean | null>(null);
+  const night = chosenNight ?? late;
   const sectionRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLUListElement>(null);
   const pointer = useRef<{ x: number; speed: number } | null>(null);
@@ -88,6 +111,8 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
     let owed = 0;
     // Scrolling blows through the flowers.
     let wind = 0;
+    // Phones that say how they are held let the flowers lean with them.
+    let tilt = 0;
 
     const step = (now: number) => {
       // Advance in 60ths of a second, so every screen gets the same spring.
@@ -99,7 +124,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       const left = field.getBoundingClientRect().left;
       let moving = false;
       for (const stem of stems) {
-        let target = wind;
+        let target = wind + tilt;
         if (p) {
           const item = stem.el.parentElement as HTMLElement;
           const distance = left + item.offsetLeft + item.offsetWidth / 2 - p.x;
@@ -138,14 +163,22 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       wind = Math.max(-16, Math.min(16, wind + push));
       wake.current();
     };
+    const lean = (e: DeviceOrientationEvent) => {
+      const next = Math.max(-14, Math.min(14, (e.gamma ?? 0) * 0.4));
+      if (Math.abs(next - tilt) < 0.6) return;
+      tilt = next;
+      wake.current();
+    };
     // Out of sight, the garden costs nothing.
     const watch = new IntersectionObserver(([entry]) => {
       section.toggleAttribute("data-away", !entry.isIntersecting);
       if (entry.isIntersecting) {
         pageY = window.scrollY;
         window.addEventListener("scroll", blow, { passive: true });
+        window.addEventListener("deviceorientation", lean);
       } else {
         window.removeEventListener("scroll", blow);
+        window.removeEventListener("deviceorientation", lean);
       }
     });
     watch.observe(section);
@@ -154,6 +187,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       cancelAnimationFrame(frame);
       watch.disconnect();
       window.removeEventListener("scroll", blow);
+      window.removeEventListener("deviceorientation", lean);
       scroller.removeEventListener("scroll", blow);
     };
   }, []);
@@ -195,21 +229,43 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       onPointerMove={move}
       onPointerLeave={leave}
       onPointerCancel={leave}
-      className="garden relative overflow-clip transition-colors duration-1000"
-      style={{
-        backgroundColor: chosen[0]
-          ? `color-mix(in oklab, ${chosen[0].petals[0]} 26%, #fbe0d1)`
-          : "#fbe0d1",
-      }}
+      data-night={night || undefined}
+      className="garden relative isolate overflow-clip"
+      style={
+        {
+          "--picked": chosen[0]?.petals[0] ?? "#fbe0d1",
+        } as CSSProperties
+      }
     >
+      <div aria-hidden="true" className="garden-dusk absolute -z-10" />
+      <div aria-hidden="true" className="garden-night absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="garden-fireflies absolute inset-0 -z-10">
+        {FIREFLIES.map((style, i) => (
+          <span key={i} style={style as CSSProperties} />
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-pressed={night}
+        aria-label="Night in the garden"
+        onClick={() => {
+          buzz([8, 30, 8]);
+          setChosenNight(!night);
+        }}
+        className="garden-sky absolute top-6 right-4 z-20 size-16 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring md:top-8 md:right-8 md:size-24"
+      >
+        <span className="garden-sun" />
+        <span className="garden-moon" />
+      </button>
       <div className="container mx-auto grid gap-3 px-4 pt-7 md:gap-8 md:px-6 md:pt-20 lg:h-[max(31rem,60svh)] lg:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
           <h2 className="font-heading text-[clamp(3.25rem,8.5vw,8.5rem)] leading-[0.95] tracking-[-0.025em]">
             Pick a <em>tulip</em>
           </h2>
           <p className="mt-3 max-w-[26rem] leading-normal md:mt-5 md:text-lg md:leading-relaxed">
-            Each one is a piece from the shop. Tap a flower, or let the garden
-            choose three.
+            {night
+              ? "The tulips are asleep. Tap one to wake it, or tap the moon for day."
+              : "Each one is a piece from the shop. Tap a flower, or tap the sun for night."}
           </p>
           {/* On phones the buttons sit among the stems, near the thumb. */}
           <div className="mt-7 flex flex-wrap gap-3 max-md:absolute max-md:inset-x-4 max-md:bottom-8 max-md:z-20 max-md:justify-center max-md:gap-2">
@@ -227,7 +283,7 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
               <Button
                 size="lg"
                 variant="outline"
-                className="h-13 rounded-full bg-background px-8 text-base max-md:px-5"
+                className="h-13 rounded-full bg-background px-8 text-base text-foreground max-md:px-5"
                 onClick={addBouquet}
               >
                 Add all, ${total.toFixed(2)}
@@ -332,9 +388,12 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
                       {
                         "--sway": `${3.6 + (i % 5) * 0.5}s`,
                         "--wait": `${-(i * 0.73)}s`,
+                        "--nod": `${(i % 9) * 60}ms`,
+                        "--glow": piece.petals[0],
                       } as CSSProperties
                     }
                   >
+                    <span className="flower-glow" />
                     <Flower petals={piece.petals} flip={i % 2 === 1} />
                   </button>
                 </div>

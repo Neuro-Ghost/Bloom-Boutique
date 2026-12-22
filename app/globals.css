@@ -341,6 +341,8 @@ details > summary::-webkit-details-marker {
       .look-stage {
         position: sticky;
         top: 4.25rem;
+      }
+      .look-scroll {
         overflow: clip;
       }
       .look-track {
@@ -356,6 +358,17 @@ details > summary::-webkit-details-marker {
       animation-range: entry 0% cover 40%;
     }
   }
+}
+
+/* Once a photo hangs as silk, the ordinary one steps aside. */
+.silk {
+  background-color: var(--secondary);
+}
+.silk[data-silk="hung"] {
+  background-color: transparent;
+}
+.silk[data-silk="hung"] img {
+  opacity: 0;
 }
 
 /* Color story: the word and photos open when a color is picked. */
@@ -442,18 +455,151 @@ html:active-view-transition .arriving img {
   transform-origin: 50% 100%;
   transition: scale 0.6s cubic-bezier(0.34, 1.6, 0.5, 1);
 }
-.flower:hover .flower-head,
-.flower:focus-visible .flower-head {
-  scale: 1.16;
+/* By night the tulips close, one after another, and only a woken one shines. */
+.garden[data-night] .flower-head {
+  scale: 0.56 0.9;
+  transition-delay: var(--nod);
 }
-.flower[aria-pressed="true"] .flower-head {
+.garden .flower:is(:hover, :focus-visible) .flower-head {
+  scale: 1.16;
+  transition-delay: 0s;
+}
+.garden .flower[aria-pressed="true"] .flower-head {
   scale: 1.35;
+  transition-delay: 0s;
 }
 .flower:focus-visible svg {
   filter: drop-shadow(0 0 0.4rem var(--primary));
 }
 .garden-pick {
   rotate: var(--turn);
+}
+.garden {
+  background-color: color-mix(in oklab, var(--picked) 26%, #fbe0d1);
+  transition:
+    background-color 1s,
+    color 0.2s 0.25s;
+}
+.garden[data-night] {
+  color: #fdeee4;
+}
+.garden[data-night] .flower svg {
+  color: #c39a79;
+}
+/*
+ * Night spills out of the sun as one growing disc, then the sky fades in over
+ * it. Only sizes and opacity change, which phones draw without repainting.
+ */
+.garden-dusk {
+  --size: 30vmax;
+  top: calc(3.5rem - var(--size) / 2);
+  right: calc(3rem - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #2f1f2b;
+  will-change: transform;
+  transform: scale(0);
+}
+.garden[data-night] .garden-dusk {
+  transform: scale(9);
+}
+.garden-night {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 4%, #fff, transparent),
+    radial-gradient(1px 1px at 30% 2.5%, #ffe9d8, transparent),
+    radial-gradient(1.5px 1.5px at 44% 3%, #fff, transparent),
+    radial-gradient(2px 2px at 70% 5%, #ffe9d8, transparent),
+    radial-gradient(1.5px 1.5px at 78% 36%, #fff, transparent),
+    radial-gradient(1px 1px at 92% 40%, #ffe9d8, transparent),
+    radial-gradient(1.5px 1.5px at 58% 44%, #fff, transparent),
+    radial-gradient(1px 1px at 55% 52%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 96% 55%, #ffe9d8, transparent),
+    linear-gradient(#1d1524, #38222f 60%, #5a3236);
+  opacity: 0;
+}
+.garden[data-night] .garden-night {
+  opacity: 1;
+}
+.garden-sky span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.garden-sky {
+  overflow: clip;
+  overflow-clip-margin: 0.5rem;
+}
+.garden-sun {
+  background: radial-gradient(#ffd9a0, #f3a878 70%);
+}
+.garden-moon {
+  background: radial-gradient(circle at 34% 30%, #fffdf6, #f0dcc6 75%);
+  transform: translateY(130%);
+}
+.garden[data-night] .garden-sun {
+  transform: translateY(130%);
+}
+.garden[data-night] .garden-moon {
+  transform: none;
+}
+/* Moonlight around the disc, and the light of a woken flower. */
+.flower-glow {
+  position: absolute;
+  top: 4.6rem;
+  left: 50%;
+  width: 19rem;
+  height: 19rem;
+  margin: -9.5rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--glow) 20%, #ffd39a),
+    transparent
+  );
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.7s,
+    visibility 0.7s;
+}
+.garden[data-night] .flower:is(:hover, :focus-visible) .flower-glow {
+  visibility: visible;
+  opacity: 0.35;
+}
+.garden[data-night] .flower[aria-pressed="true"] .flower-glow {
+  visibility: visible;
+  opacity: 0.75;
+}
+.garden-fireflies {
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1s,
+    visibility 1s;
+}
+.garden[data-night] .garden-fireflies {
+  visibility: visible;
+  opacity: 1;
+}
+.garden-fireflies span {
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff3c4 18%, #ffcf7a70 40%, transparent);
+}
+@keyframes firefly {
+  50% {
+    transform: translate(var(--fly-x), var(--fly-y));
+  }
+}
+@keyframes firefly-blink {
+  50% {
+    opacity: 0.1;
+  }
 }
 @keyframes flower-sway {
   from {
@@ -567,6 +713,23 @@ html:active-view-transition .arriving img {
   .flower {
     animation: flower-sway var(--sway) ease-in-out var(--wait) infinite alternate;
   }
+  .garden-dusk {
+    transition: transform 0.9s cubic-bezier(0.5, 0, 0.4, 1);
+  }
+  .garden-night {
+    transition: opacity 0.3s;
+  }
+  .garden[data-night] .garden-night {
+    transition: opacity 0.6s 0.45s;
+  }
+  .garden-sky span {
+    transition: transform 0.8s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  .garden[data-night] .garden-fireflies span {
+    animation:
+      firefly 6s ease-in-out infinite,
+      firefly-blink 2s ease-in-out infinite;
+  }
   .garden-pick {
     animation: garden-pick 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
   }
@@ -577,7 +740,7 @@ html:active-view-transition .arriving img {
     animation-fill-mode: both;
   }
 }
-.garden[data-away] .flower {
+.garden[data-away] :is(.flower, .garden-fireflies span) {
   animation-play-state: paused;
 }
 
