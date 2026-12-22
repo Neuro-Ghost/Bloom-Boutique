@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { SiteSettings } from "@/lib/settings";
+import { whatsappDigits } from "@/lib/contact";
 import { Tulip } from "./tulip";
 
 const LINKS = [
   { href: "/shop", label: "Shop all" },
+  { href: "/wishlist", label: "Saved pieces" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/terms", label: "Terms of service" },
@@ -37,6 +39,16 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                 className={linkClass}
               >
                 Instagram @{settings.instagramUrl.replace(/\/$/, "").split("/").pop()}
+              </a>
+            )}
+            {whatsappDigits(settings.whatsappNumber) && (
+              <a
+                href={`https://wa.me/${whatsappDigits(settings.whatsappNumber)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
+              >
+                WhatsApp {settings.whatsappNumber}
               </a>
             )}
             {settings.contactEmail && (

@@ -7,7 +7,8 @@ import { Navbar } from "@/components/shop/navbar";
 import { CartDrawer } from "@/components/shop/cart-drawer";
 import { StoreOnly } from "@/components/shop/store-only";
 import { Footer } from "@/components/shop/footer";
-import { InstagramButton } from "@/components/shop/instagram-button";
+import { MessageButton } from "@/components/shop/message-button";
+import { messageChannel } from "@/lib/contact";
 import { getSettings } from "@/lib/settings";
 import "./globals.css";
 
@@ -54,6 +55,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const settings = await getSettings();
+  const channel = messageChannel(settings);
 
   return (
     <html
@@ -71,7 +73,7 @@ export default async function RootLayout({
             <Footer settings={settings} />
           </StoreOnly>
           <Toaster position="top-center" richColors />
-          {settings.instagramUrl && <InstagramButton url={settings.instagramUrl} />}
+          {channel && <MessageButton channel={channel} />}
         </CartProvider>
       </body>
     </html>

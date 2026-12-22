@@ -1,100 +1,88 @@
 import type { Metadata } from "next";
-import { Mail, MapPin } from "lucide-react";
+import { instagramName, messageChannel } from "@/lib/contact";
 import { getSettings } from "@/lib/settings";
-import { Reveal } from "@/components/shop/reveal";
 import { buttonVariants } from "@/components/ui/button";
+import { Tulip } from "@/components/shop/tulip";
 
 export const revalidate = 30;
 
 export const metadata: Metadata = {
   title: "Contact",
   description:
-    "Get in touch with Bloom Boutique. Message us on Instagram for orders, sizing, and delivery questions.",
+    "Get in touch with Bloom Boutique for orders, sizing, and delivery questions.",
 };
+
+const linkClass =
+  "inline-flex min-h-11 items-center text-lg underline-offset-4 overflow-wrap-anywhere hover:underline";
 
 export default async function ContactPage() {
   const settings = await getSettings();
-  const username = settings.instagramUrl.replace(/\/$/, "").split("/").pop();
+  const channel = messageChannel(settings);
 
   return (
-    <div className="container mx-auto px-4 py-16 md:px-6 md:py-24">
-      <Reveal>
-        <div className="mx-auto max-w-2xl text-center">
-          <h1 className="font-heading text-4xl font-bold md:text-5xl">
-            Get in <span className="italic text-primary">Touch</span>
+    <>
+      <section className="relative isolate overflow-hidden bg-accent">
+        <Tulip
+          animate
+          className="absolute -right-28 -bottom-60 -z-10 h-[34rem] text-primary [--petal:#fbe0d1] md:right-[8%] md:-bottom-72 md:h-[54rem]"
+        />
+        <div className="container mx-auto flex min-h-[64svh] flex-col items-start justify-center px-4 pt-12 pb-56 md:px-6 md:py-20">
+          <h1 className="max-w-[12ch] font-heading text-5xl leading-[1.05] tracking-[-0.02em] md:text-7xl">
+            Ask us anything
           </h1>
-          <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
-            Questions about sizing, orders, or delivery? Send us a message on
-            Instagram. It&apos;s the fastest way to reach us.
+          <p className="mt-5 max-w-[26rem] text-lg leading-relaxed">
+            Sizing, orders, delivery: send a message and we usually reply within
+            a day.
           </p>
-        </div>
-      </Reveal>
-
-      <Reveal delay={150}>
-        <div className="mx-auto mt-14 max-w-md rounded-2xl bg-secondary/30 p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-6 w-6 text-primary"
-              aria-hidden="true"
+          {channel && (
+            <a
+              href={channel.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({
+                size: "lg",
+                className: "mt-8 h-13 rounded-full px-8 text-base",
+              })}
             >
-              <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-            </svg>
-          </div>
-          <h2 className="mt-4 font-heading text-xl font-semibold overflow-wrap-anywhere">
-            @{username}
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            DM us anytime. We usually reply within a day.
-          </p>
-          <a
-            href={`https://ig.me/m/${username}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ className: "mt-6 rounded-full" })}
-          >
-            Message on Instagram
-          </a>
+              Message us on {channel.label}
+            </a>
+          )}
         </div>
-      </Reveal>
+      </section>
 
-      <Reveal delay={250}>
-        <div className="mx-auto mt-6 grid max-w-md gap-6 sm:grid-cols-2">
-          {settings.contactEmail && (
-            <div className="flex flex-col items-center gap-2 rounded-2xl bg-secondary/30 p-6 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                <Mail className="h-5 w-5 text-primary" />
-              </div>
-              <p className="mt-1 font-medium">Email</p>
+      <dl className="container mx-auto grid gap-8 px-4 py-14 sm:grid-cols-3 md:px-6 md:py-20">
+        {settings.instagramUrl && (
+          <div>
+            <dt className="font-heading text-2xl">Instagram</dt>
+            <dd>
               <a
-                href={`mailto:${settings.contactEmail}`}
-                className="inline-flex min-h-11 items-center justify-center py-2 text-sm text-muted-foreground overflow-wrap-anywhere transition-colors hover:text-primary"
+                href={settings.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
               >
+                @{instagramName(settings.instagramUrl)}
+              </a>
+            </dd>
+          </div>
+        )}
+        {settings.contactEmail && (
+          <div>
+            <dt className="font-heading text-2xl">Email</dt>
+            <dd>
+              <a href={`mailto:${settings.contactEmail}`} className={linkClass}>
                 {settings.contactEmail}
               </a>
-            </div>
-          )}
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-secondary/30 p-6 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-              <MapPin className="h-5 w-5 text-primary" />
-            </div>
-            <p className="mt-1 font-medium">Based in {settings.address}</p>
-            <p className="text-sm text-muted-foreground">
-              Delivery across the country
-            </p>
+            </dd>
           </div>
+        )}
+        <div>
+          <dt className="font-heading text-2xl">Based in {settings.address}</dt>
+          <dd className="flex min-h-11 items-center text-lg">
+            Delivering across the country
+          </dd>
         </div>
-      </Reveal>
-    </div>
+      </dl>
+    </>
   );
 }

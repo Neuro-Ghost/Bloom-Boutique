@@ -247,3 +247,35 @@ details > summary {
 details > summary::-webkit-details-marker {
   display: none;
 }
+
+/* Hero photos open one after another, then drift apart as the page scrolls. */
+@keyframes photo-open {
+  from {
+    clip-path: inset(100% 0 0 0 round 1rem);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 1rem);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateY(var(--drift));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo-open {
+    animation: photo-open 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @media (min-width: 64rem) {
+      .drift {
+        animation: drift linear both;
+        animation-timeline: scroll();
+        animation-range: 0 100vh;
+      }
+    }
+  }
+}

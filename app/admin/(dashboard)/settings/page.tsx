@@ -16,6 +16,7 @@ interface Settings {
   contactEmail: string;
   address: string;
   heroImage: string;
+  whatsappNumber: string;
 }
 
 const defaultSettings: Settings = {
@@ -25,6 +26,7 @@ const defaultSettings: Settings = {
   contactEmail: "",
   address: "",
   heroImage: "",
+  whatsappNumber: "",
 };
 
 export default function AdminSettingsPage() {
@@ -146,10 +148,26 @@ export default function AdminSettingsPage() {
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="whatsappNumber">WhatsApp Number</Label>
+              <p className="text-sm text-muted-foreground">
+                Optional. Adds WhatsApp ordering to product pages, for example
+                03 123 456 or +961 3 123 456.
+              </p>
+              <Input
+                id="whatsappNumber"
+                type="tel"
+                value={settings.whatsappNumber}
+                onChange={(e) =>
+                  setSettings({ ...settings, whatsappNumber: e.target.value })
+                }
+                className="rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
               <Label>Home Page Photo</Label>
               <p className="text-sm text-muted-foreground">
-                Shown full width at the top of the home page. A wide photo with
-                the model on the right works best.
+                Optional. Replaces the product photos at the top of the home page.
+                A wide photo with the model on the right works best.
               </p>
               <ImageUpload
                 images={settings.heroImage ? [settings.heroImage] : []}

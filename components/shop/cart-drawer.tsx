@@ -51,7 +51,7 @@ export function CartDrawer() {
                     key={`${item.productId}|${item.size}|${item.color}`}
                     className="flex gap-4 py-5"
                   >
-                    <div className="relative aspect-[3/4] w-22 shrink-0 self-start overflow-hidden rounded-lg bg-secondary">
+                    <div className="relative aspect-[2/3] w-22 shrink-0 self-start overflow-hidden rounded-lg bg-secondary">
                       <Image
                         src={item.image}
                         alt=""

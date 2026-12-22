@@ -93,3 +93,24 @@ export function parseDualHexes(
   }
   return [resolveSwatch(parts[0] ?? color, colorHexes), resolveSwatch(parts[1] ?? color, colorHexes)];
 }
+
+/** Broad color groups for filtering, each with the words that belong to it. */
+const COLOR_GROUPS: { name: string; swatch: string; words: string[] }[] = [
+  { name: "Black", swatch: "#1a1a1a", words: ["black"] },
+  { name: "White", swatch: "#ffffff", words: ["white", "ivory"] },
+  { name: "Cream", swatch: "#f1e6cf", words: ["cream", "beige", "khaki", "camel", "taupe"] },
+  { name: "Brown", swatch: "#7b5a45", words: ["brown", "mocha", "latte", "mink"] },
+  { name: "Grey", swatch: "#9e9e9e", words: ["grey", "gray"] },
+  { name: "Blue", swatch: "#3f6fa8", words: ["blue", "navy", "indigo"] },
+  { name: "Green", swatch: "#2d6a4f", words: ["green", "emerald", "olive", "sage"] },
+  { name: "Red", swatch: "#8f1d2c", words: ["red", "burgundy", "brick"] },
+  { name: "Pink", swatch: "#dcae9c", words: ["pink", "rose", "blush"] },
+  { name: "Purple", swatch: "#6d4c8c", words: ["purple", "lilac"] },
+  { name: "Yellow", swatch: "#f0d264", words: ["yellow", "orange"] },
+];
+
+/** The groups found in the given color names. "Khaki & Cream" is just Cream. */
+export function colorGroups(colors: string[]) {
+  const words = new Set(colors.join(" ").toLowerCase().split(/[^a-z]+/));
+  return COLOR_GROUPS.filter((group) => group.words.some((w) => words.has(w)));
+}

@@ -4,20 +4,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Wallet, Tag, X } from "lucide-react";
+import { ArrowLeft, Tag, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Card, CardContent } from "@/components/ui/card";
 import { useCart } from "@/components/shop/cart-provider";
 import { MobileActionBar } from "@/components/shop/mobile-action-bar";
 import { DELIVERY_ZONES, DeliveryZone } from "@/lib/delivery";
 import { toast } from "sonner";
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart, updatePrices } = useCart();
+  const { items, loaded, subtotal, clearCart, updatePrices } = useCart();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone | null>(null);
@@ -44,10 +43,13 @@ export default function CheckoutPage() {
     : 0;
   const total = subtotal - discountAmount + deliveryFee;
 
+  // The bag is read from this device, so wait before calling it empty.
+  if (!loaded) return <div className="min-h-[70vh]" aria-busy="true" />;
+
   if (items.length === 0) {
     return (
       <div className="container mx-auto px-4 py-24 text-center md:px-6">
-        <h1 className="font-heading text-2xl font-bold">Your bag is empty</h1>
+        <h1 className="font-heading text-4xl">Your bag is empty</h1>
         <p className="mt-2 text-muted-foreground">
           Add some items before checking out.
         </p>
@@ -55,7 +57,7 @@ export default function CheckoutPage() {
           href="/shop"
           className={buttonVariants({ className: "mt-6 rounded-full" })}
         >
-          Continue Shopping
+          Browse the collection
         </Link>
       </div>
     );
@@ -154,7 +156,7 @@ export default function CheckoutPage() {
         Back to bag
       </Link>
 
-      <h1 className="font-heading text-3xl font-bold">Checkout</h1>
+      <h1 className="font-heading text-4xl md:text-6xl">Checkout</h1>
       <p className="mt-2 text-muted-foreground">
         Cash on delivery. Pay when your order arrives.
       </p>
@@ -163,17 +165,14 @@ export default function CheckoutPage() {
         id="checkout-form"
         onSubmit={handleSubmit}
         aria-busy={isSubmitting}
-        className="mt-8 grid gap-8 lg:grid-cols-3"
+        className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16"
       >
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardContent className="p-6 space-y-4">
-              <h2 className="font-heading text-xl font-bold">
-                Contact Details
-              </h2>
+        <div className="space-y-12">
+          <section className="space-y-5">
+              <h2 className="font-heading text-2xl">Your details</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="customerName">Full Name *</Label>
+                  <Label htmlFor="customerName">Full name</Label>
                   <Input
                     id="customerName"
                     name="name"
@@ -184,11 +183,11 @@ export default function CheckoutPage() {
                     onChange={(e) =>
                       setForm({ ...form, customerName: e.target.value })
                     }
-                    className="rounded-xl"
+                    className="rounded-xl bg-card"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="customerPhone">Phone Number *</Label>
+                  <Label htmlFor="customerPhone">Phone number</Label>
                   <Input
                     id="customerPhone"
                     name="tel"
@@ -200,7 +199,7 @@ export default function CheckoutPage() {
                     onChange={(e) =>
                       setForm({ ...form, customerPhone: e.target.value })
                     }
-                    className="rounded-xl"
+                    className="rounded-xl bg-card"
                   />
                 </div>
               </div>
@@ -216,43 +215,39 @@ export default function CheckoutPage() {
                   onChange={(e) =>
                     setForm({ ...form, customerEmail: e.target.value })
                   }
-                  className="rounded-xl"
+                  className="rounded-xl bg-card"
                 />
               </div>
-            </CardContent>
-          </Card>
+          </section>
 
-          <Card>
-            <CardContent className="p-6 space-y-4">
-              <h2 className="font-heading text-xl font-bold">Delivery Address</h2>
-              <div className="space-y-2">
-                <Label>Delivery Zone *</Label>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {(Object.keys(DELIVERY_ZONES) as DeliveryZone[]).map((zone) => {
-                    const selected = deliveryZone === zone;
-                    return (
-                      <button
-                        key={zone}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setDeliveryZone(zone)}
-                        className={`flex min-h-11 items-center justify-between rounded-xl border px-4 py-2 text-sm transition-all ${
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-white hover:border-primary/50"
-                        }`}
-                      >
-                        <span>{DELIVERY_ZONES[zone].label}</span>
-                        <span className="font-medium">
-                          ${DELIVERY_ZONES[zone].fee.toFixed(2)}
-                        </span>
-                      </button>
-                    );
-                  })}
+          <section className="space-y-5">
+              <h2 className="font-heading text-2xl">Where should we deliver?</h2>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Delivery zone</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(Object.keys(DELIVERY_ZONES) as DeliveryZone[]).map((zone) => (
+                    <label
+                      key={zone}
+                      className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-input bg-card px-4 transition-colors hover:border-primary has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                    >
+                      <input
+                        type="radio"
+                        name="deliveryZone"
+                        required
+                        checked={deliveryZone === zone}
+                        onChange={() => setDeliveryZone(zone)}
+                        className="size-4 accent-primary"
+                      />
+                      <span className="flex-1">{DELIVERY_ZONES[zone].label}</span>
+                      <span className="font-medium tabular-nums">
+                        ${DELIVERY_ZONES[zone].fee.toFixed(2)}
+                      </span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
               <div className="space-y-2">
-                <Label htmlFor="city">City *</Label>
+                <Label htmlFor="city">City</Label>
                 <Input
                   id="city"
                   name="address-level2"
@@ -262,11 +257,11 @@ export default function CheckoutPage() {
                   onChange={(e) =>
                     setForm({ ...form, city: e.target.value })
                   }
-                  className="rounded-xl"
+                  className="rounded-xl bg-card"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="address">Street Address *</Label>
+                <Label htmlFor="address">Street address</Label>
                 <Textarea
                   id="address"
                   name="street-address"
@@ -276,11 +271,11 @@ export default function CheckoutPage() {
                   onChange={(e) =>
                     setForm({ ...form, address: e.target.value })
                   }
-                  className="min-h-[100px] rounded-xl"
+                  className="min-h-24 rounded-xl bg-card"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="notes">Order Notes (optional)</Label>
+                <Label htmlFor="notes">Order notes (optional)</Label>
                 <Textarea
                   id="notes"
                   name="notes"
@@ -289,22 +284,20 @@ export default function CheckoutPage() {
                   onChange={(e) =>
                     setForm({ ...form, notes: e.target.value })
                   }
-                  placeholder="Special delivery instructions..."
-                  className="min-h-24 rounded-xl"
+                  placeholder="A landmark, a good time to call"
+                  className="min-h-24 rounded-xl bg-card"
                 />
               </div>
-            </CardContent>
-          </Card>
+          </section>
         </div>
 
         <div>
-          <Card className="lg:sticky lg:top-24">
-            <CardContent className="p-6 space-y-4">
-              <h2 className="font-heading text-xl font-bold">Your Order</h2>
-              <div className="max-h-60 space-y-3 overflow-y-auto pr-2">
+          <section className="space-y-5 rounded-2xl bg-secondary p-5 md:p-7 lg:sticky lg:top-24">
+              <h2 className="font-heading text-2xl">Your order</h2>
+              <div className="max-h-80 space-y-4 overflow-y-auto pr-2">
                 {items.map((item, index) => (
                   <div key={index} className="flex gap-3">
-                    <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
                       <Image
                         src={item.image}
                         alt={item.name}
@@ -329,7 +322,7 @@ export default function CheckoutPage() {
               </div>
 
               {appliedCoupon ? (
-                <div className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl bg-card py-1 pr-1 pl-3">
                   <div className="flex items-center gap-2 text-sm">
                     <Tag className="h-4 w-4 text-primary" />
                     <span className="font-medium text-primary">
@@ -342,7 +335,7 @@ export default function CheckoutPage() {
                   <button
                     type="button"
                     onClick={removeCoupon}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground"
+                    className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground"
                     aria-label="Remove coupon"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -362,7 +355,7 @@ export default function CheckoutPage() {
                           applyCoupon();
                         }
                       }}
-                      className="rounded-xl pl-9"
+                      className="rounded-xl bg-card pl-9"
                     />
                   </div>
                   <Button
@@ -391,7 +384,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Delivery</span>
                 <span className="font-medium">
-                  {deliveryZone ? `$${deliveryFee.toFixed(2)}` : "Select zone"}
+                  {deliveryZone ? `$${deliveryFee.toFixed(2)}` : "Choose a zone"}
                 </span>
               </div>
               <div className="flex justify-between text-lg font-bold">
@@ -399,27 +392,13 @@ export default function CheckoutPage() {
                 <span>${total.toFixed(2)}</span>
               </div>
 
-              <div className="rounded-xl bg-secondary/50 p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                    <Wallet className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="font-medium">Cash on Delivery</p>
-                    <p className="text-xs text-muted-foreground">
-                      Pay when your order arrives
-                    </p>
-                  </div>
-                </div>
-              </div>
-
               <Button
                 type="submit"
                 className="w-full rounded-full"
                 size="lg"
-                disabled={isSubmitting || !deliveryZone}
+                disabled={isSubmitting}
               >
-                {isSubmitting ? "Placing Order..." : "Place Order"}
+                {isSubmitting ? "Placing order..." : "Place order"}
               </Button>
 
               <p className="text-center text-xs leading-relaxed text-muted-foreground">
@@ -433,18 +412,17 @@ export default function CheckoutPage() {
                 </Link>
                 .
               </p>
-            </CardContent>
-          </Card>
+          </section>
         </div>
       </form>
 
       <MobileActionBar
         summaryLabel="Total"
         summaryValue={`$${total.toFixed(2)}`}
-        actionLabel="Place Order"
-        pendingLabel="Placing Order..."
+        actionLabel="Place order"
+        pendingLabel="Placing order..."
         pending={isSubmitting}
-        disabled={isSubmitting || !deliveryZone}
+        disabled={isSubmitting}
         actionType="submit"
         form="checkout-form"
       />

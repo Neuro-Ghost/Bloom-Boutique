@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle, ShoppingBag } from "lucide-react";
+import { messageChannel, withText } from "@/lib/contact";
+import { getSettings } from "@/lib/settings";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Tulip } from "@/components/shop/tulip";
+
+export const metadata: Metadata = {
+  title: "Order placed",
+  robots: { index: false },
+};
 
 interface OrderSuccessPageProps {
   searchParams: Promise<{ id?: string }>;
@@ -10,47 +17,57 @@ interface OrderSuccessPageProps {
 export default async function OrderSuccessPage({
   searchParams,
 }: OrderSuccessPageProps) {
-  const { id } = await searchParams;
+  const [{ id }, settings] = await Promise.all([searchParams, getSettings()]);
+  const channel = messageChannel(settings);
 
   return (
-    <div className="container mx-auto flex min-h-[70vh] flex-col items-center justify-center px-4 py-12 text-center md:px-6">
-      <Card className="w-full max-w-lg">
-        <CardContent className="p-8">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
-            <CheckCircle className="h-10 w-10 text-primary" />
-          </div>
-          <h1 className="mt-6 font-heading text-2xl font-bold md:text-3xl">
-            Order Placed!
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Thank you for shopping with Bloom Boutique. We will contact you soon
-            to confirm your order.
+    <section className="relative isolate overflow-hidden bg-accent">
+      <Tulip
+        animate
+        className="absolute -right-24 -bottom-48 -z-10 h-[34rem] text-primary [--petal:#fbe0d1] md:right-[6%] md:h-[50rem]"
+      />
+      <div className="container mx-auto flex min-h-[82svh] flex-col items-start px-4 py-14 md:justify-center md:px-6">
+        <h1 className="max-w-[12ch] font-heading text-5xl leading-[1.05] md:text-7xl">
+          Thank you, your order is in
+        </h1>
+        <p className="mt-5 max-w-sm leading-relaxed md:text-lg">
+          We will contact you soon to confirm it. Pay cash when it arrives.
+        </p>
+        {id && (
+          <p className="mt-4 max-w-sm text-sm">
+            Order number{" "}
+            <span className="font-medium overflow-wrap-anywhere">{id}</span>
           </p>
-          {id && (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Order ID: <span className="font-medium overflow-wrap-anywhere text-foreground">{id}</span>
-            </p>
-          )}
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link
-              href="/shop"
-              className={buttonVariants({ className: "rounded-full" })}
-            >
-              <ShoppingBag className="mr-2 h-4 w-4" />
-              Continue Shopping
-            </Link>
-            <Link
-              href="/"
+        )}
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            href="/shop"
+            className={buttonVariants({
+              size: "lg",
+              className: "rounded-full px-7 text-base",
+            })}
+          >
+            Keep browsing
+          </Link>
+          {channel && (
+            <a
+              href={withText(
+                channel,
+                id ? `Hello, I have a question about order ${id}.` : "Hello!"
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
               className={buttonVariants({
                 variant: "outline",
-                className: "rounded-full",
+                size: "lg",
+                className: "rounded-full bg-background px-7 text-base",
               })}
             >
-              Back to Home
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+              Message us on {channel.label}
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ShoppingBag, Menu, Search } from "lucide-react";
+import { Heart, ShoppingBag, Menu, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sheet,
@@ -15,6 +15,7 @@ import {
 import { DELIVERY_ZONES } from "@/lib/delivery";
 import { useCart } from "./cart-provider";
 import { Tulip } from "./tulip";
+import { useWishlist } from "./wishlist";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -42,6 +43,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
 
 export function Navbar() {
   const { totalItems, setOpen } = useCart();
+  const saved = useWishlist().length;
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
 
@@ -51,7 +53,7 @@ export function Navbar() {
         Delivery across Lebanon from ${LOWEST_FEE}. Pay cash on arrival.
       </p>
       <header className="sticky top-0 z-50 w-full border-b bg-background">
-        <div className="container mx-auto grid h-17 grid-cols-[1fr_auto_1fr] items-center px-2 md:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-12">
+        <div className="container mx-auto flex h-17 items-center px-2 md:px-6 lg:gap-12">
           <div className="lg:hidden">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger
@@ -83,6 +85,14 @@ export function Navbar() {
                       </Link>
                     ))}
                   </nav>
+                  <Link
+                    href="/shop?q="
+                    onClick={() => setMenuOpen(false)}
+                    className="mt-6 inline-flex min-h-11 items-center gap-2 text-base underline-offset-4 hover:underline"
+                  >
+                    <Search className="size-4" />
+                    Search the shop
+                  </Link>
                 </div>
               </SheetContent>
             </Sheet>
@@ -103,13 +113,24 @@ export function Navbar() {
             ))}
           </nav>
 
-          <div className="flex items-center justify-end">
+          <div className="ml-auto flex items-center">
             <Link
               href="/shop?q="
               aria-label="Search products"
-              className={buttonVariants({ variant: "ghost", size: "icon" })}
+              className={buttonVariants({
+                variant: "ghost",
+                size: "icon",
+                className: "hidden sm:inline-flex",
+              })}
             >
               <Search className="size-5" />
+            </Link>
+            <Link
+              href="/wishlist"
+              aria-label={`Saved pieces, ${saved}`}
+              className={buttonVariants({ variant: "ghost", size: "icon" })}
+            >
+              <Heart className={`size-5 ${saved > 0 ? "fill-accent" : ""}`} />
             </Link>
             <Button
               variant="ghost"

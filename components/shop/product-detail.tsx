@@ -5,14 +5,17 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, Minus, Plus } from "lucide-react";
 import { Product, Category } from "@prisma/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { withText, type MessageChannel } from "@/lib/contact";
 import { DELIVERY_ZONES } from "@/lib/delivery";
 import { parseList, PLACEHOLDER_IMAGE } from "@/lib/product";
 import { useCart } from "./cart-provider";
+import { Lightbox } from "./lightbox";
 import { MobileActionBar } from "./mobile-action-bar";
 import { Price } from "./price";
 import { ProductCard } from "./product-card";
 import { useVariant, VariantPicker } from "./variant-picker";
+import { WishlistButton } from "./wishlist";
 
 type ProductWithCategory = Product & { category: Category | null };
 type MeasurementRow = { label: string; value: string };
@@ -40,14 +43,17 @@ function Panel({
 export function ProductDetail({
   product,
   relatedProducts,
+  channel,
 }: {
   product: ProductWithCategory;
   relatedProducts: ProductWithCategory[];
+  channel: MessageChannel | null;
 }) {
   const { addItem, setOpen } = useCart();
   const variant = useVariant(product);
   const [quantity, setQuantity] = useState(1);
   const [slide, setSlide] = useState(0);
+  const [zoomed, setZoomed] = useState<number | null>(null);
   const galleryRef = useRef<HTMLUListElement>(null);
 
   const colorImages = JSON.parse(product.colorImages || "{}") as Record<string, string>;
@@ -93,6 +99,18 @@ export function ProductDetail({
     setOpen(true);
   };
 
+  const message = [
+    soldOut
+      ? `Hello, will ${product.name.trim()} be back in stock?`
+      : `Hello, I would like to order ${product.name.trim()}.`,
+    color && `Color: ${color}`,
+    size && `Size: ${size}`,
+    !soldOut && `Quantity: ${quantity}`,
+    `https://www.bloombyreem.store/product/${product.slug}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   return (
     <div className="container mx-auto pb-32 md:px-6 md:pt-8 lg:pb-24">
       <nav
@@ -131,12 +149,18 @@ export function ProductDetail({
             {images.map((image, i) => (
               <li
                 key={image}
-                className={`relative aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-secondary md:rounded-xl ${
+                className={`relative w-full shrink-0 snap-center overflow-hidden bg-secondary md:rounded-xl ${
                   images.length % 2 === 1 && i === 0 && images.length > 1
-                    ? "lg:col-span-2"
-                    : ""
+                    ? "aspect-[2/3] lg:col-span-2 lg:aspect-[4/5]"
+                    : "aspect-[2/3]"
                 }`}
               >
+                <button
+                  type="button"
+                  aria-label={`Enlarge photo ${i + 1}`}
+                  onClick={() => setZoomed(i)}
+                  className="absolute inset-0 z-10 cursor-zoom-in rounded-xl focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+                />
                 <Image
                   src={image}
                   alt={
@@ -146,7 +170,11 @@ export function ProductDetail({
                   }
                   fill
                   preload={i === 0}
-                  sizes="(min-width: 1024px) 55vw, 100vw"
+                  sizes={
+                    images.length === 1 || (images.length % 2 === 1 && i === 0)
+                      ? "(min-width: 1024px) 55vw, 100vw"
+                      : "(min-width: 1024px) 28vw, 100vw"
+                  }
                   className="object-cover"
                 />
               </li>
@@ -163,9 +191,16 @@ export function ProductDetail({
         </div>
 
         <div className="px-4 pt-6 md:px-0 lg:sticky lg:top-24 lg:self-start lg:pt-0">
-          <h1 className="font-heading text-3xl leading-tight text-balance md:text-5xl">
-            {product.name}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="font-heading text-3xl leading-tight text-balance md:text-5xl">
+              {product.name}
+            </h1>
+            <WishlistButton
+              productId={product.id}
+              name={product.name}
+              className="shrink-0 bg-secondary hover:bg-accent"
+            />
+          </div>
           <Price product={product} className="mt-3 text-xl" />
           {!product.soldOut && product.stock > 0 && product.stock <= 3 && (
             <p className="mt-2 font-medium text-destructive">
@@ -218,6 +253,24 @@ export function ProductDetail({
               {buttonLabel}
             </Button>
           </div>
+          {channel && (
+            <a
+              href={withText(channel, message)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "mt-3 w-full rounded-full text-base",
+              })}
+            >
+              {soldOut
+                ? `Ask about this on ${channel.label}`
+                : channel.label === "WhatsApp"
+                  ? "Order on WhatsApp"
+                  : "Ask us on Instagram"}
+            </a>
+          )}
 
           <div className="mt-10 border-t">
             {measurements.length > 0 && (
@@ -277,6 +330,13 @@ export function ProductDetail({
           </div>
         </section>
       )}
+
+      <Lightbox
+        images={images}
+        name={product.name}
+        index={zoomed}
+        onClose={() => setZoomed(null)}
+      />
 
       <MobileActionBar
         summaryLabel={[color, size].filter(Boolean).join(", ") || "Price"}

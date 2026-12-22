@@ -10,7 +10,10 @@ import { useCart } from "@/components/shop/cart-provider";
 import { MobileActionBar } from "@/components/shop/mobile-action-bar";
 
 export default function CartPage() {
-  const { items, updateQuantity, removeItem, subtotal } = useCart();
+  const { items, loaded, updateQuantity, removeItem, subtotal } = useCart();
+
+  // The bag is read from this device, so wait before calling it empty.
+  if (!loaded) return <div className="min-h-[70vh]" aria-busy="true" />;
 
   if (items.length === 0) {
     return (

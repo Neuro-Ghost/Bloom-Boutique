@@ -8,6 +8,8 @@ export interface SiteSettings {
   instagramUrl: string;
   /** Full-width photo on the home page; the logo artwork is shown when empty. */
   heroImage: string;
+  /** Optional. When set, shoppers message on WhatsApp instead of Instagram. */
+  whatsappNumber: string;
 }
 
 const defaultSettings: SiteSettings = {
@@ -17,6 +19,7 @@ const defaultSettings: SiteSettings = {
   address: "Lebanon",
   instagramUrl: "https://www.instagram.com/bloom.byreem/",
   heroImage: "",
+  whatsappNumber: "",
 };
 
 export async function getSettings(): Promise<SiteSettings> {

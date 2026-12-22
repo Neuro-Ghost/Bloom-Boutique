@@ -2,9 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { colorGroups } from "@/lib/colors";
+import { parseList } from "@/lib/product";
 import { ProductCard } from "./product-card";
 import { Product, Category } from "@prisma/client";
 
@@ -28,6 +30,8 @@ export function ShopContent({ products, categories }: ShopContentProps) {
 
   const category = searchParams.get("category") || "all";
   const query = searchParams.get("q");
+  const color = searchParams.get("color");
+  const saleOnly = searchParams.get("sale") === "1";
   const [search, setSearch] = useState(query ?? "");
   const searchRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<SortValue>("newest");
@@ -43,11 +47,27 @@ export function ShopContent({ products, categories }: ShopContentProps) {
     [categories, products]
   );
 
+  const groups = useMemo(
+    () => colorGroups(products.flatMap((p) => parseList(p.colors))),
+    [products]
+  );
+  const hasSale = products.some((p) => p.onSale);
+
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
     if (category !== "all") {
       result = result.filter((p) => p.category?.slug === category);
+    }
+
+    if (saleOnly) {
+      result = result.filter((p) => p.onSale);
+    }
+
+    if (color) {
+      result = result.filter((p) =>
+        colorGroups(parseList(p.colors)).some((group) => group.name === color)
+      );
     }
 
     if (search.trim()) {
@@ -75,18 +95,21 @@ export function ShopContent({ products, categories }: ShopContentProps) {
     }
 
     return result;
-  }, [products, category, search, sort]);
+  }, [products, category, search, sort, saleOnly, color]);
 
-  const selectCategory = (slug: string) => {
+  const setParam = (name: string, value: string | null) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (slug === "all") {
-      params.delete("category");
+    if (value === null) {
+      params.delete(name);
     } else {
-      params.set("category", slug);
+      params.set(name, value);
     }
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
+
+  const selectCategory = (slug: string) =>
+    setParam("category", slug === "all" ? null : slug);
 
   const barRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<{
@@ -111,6 +134,11 @@ export function ShopContent({ products, categories }: ShopContentProps) {
     return () => observer.disconnect();
   }, [category, stockedCategories]);
 
+  const clearFilters = () => {
+    setSearch("");
+    router.push(pathname, { scroll: false });
+  };
+
   const activeCategory = categories.find((c) => c.slug === category);
 
   const pillClass = (active: boolean) =>
@@ -122,7 +150,7 @@ export function ShopContent({ products, categories }: ShopContentProps) {
     <>
       <header className="mb-8 md:mb-12">
         <h1 className="font-heading text-4xl md:text-6xl">
-          {activeCategory?.name ?? "The collection"}
+          {activeCategory?.name ?? (saleOnly ? "On sale now" : "The collection")}
         </h1>
         {activeCategory?.description && (
           <p className="mt-3 max-w-prose text-muted-foreground md:text-lg">
@@ -167,7 +195,7 @@ export function ShopContent({ products, categories }: ShopContentProps) {
         ref={barRef}
         role="group"
         aria-label="Filter by category"
-        className="no-scrollbar relative -mx-4 mb-8 flex items-center gap-1 overflow-x-auto px-4 md:mx-0 md:px-0"
+        className="no-scrollbar relative -mx-4 mb-4 flex items-center gap-1 overflow-x-auto px-4 md:mx-0 md:px-0"
       >
         {indicator && (
           <span
@@ -202,6 +230,60 @@ export function ShopContent({ products, categories }: ShopContentProps) {
         })}
       </div>
 
+      {(groups.length > 1 || hasSale) && (
+        <div
+          role="group"
+          aria-label="Filter by color and sale"
+          className="no-scrollbar -mx-4 mb-8 flex items-center gap-1 overflow-x-auto px-4 md:mx-0 md:px-0"
+        >
+          {hasSale && (
+            <button
+              type="button"
+              aria-pressed={saleOnly}
+              onClick={() => setParam("sale", saleOnly ? null : "1")}
+              className={`mr-2 flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${
+                saleOnly
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-input hover:border-primary"
+              }`}
+            >
+              On sale
+            </button>
+          )}
+          {groups.map((group) => {
+            const active = color === group.name;
+            return (
+              <button
+                key={group.name}
+                type="button"
+                aria-pressed={active}
+                aria-label={group.name}
+                title={group.name}
+                onClick={() => setParam("color", active ? null : group.name)}
+                className="flex size-11 shrink-0 items-center justify-center"
+              >
+                <span
+                  className={`size-7 rounded-full border border-foreground/20 ring-offset-2 ring-offset-background transition-shadow ${
+                    active ? "ring-2 ring-primary" : "hover:ring-2 hover:ring-input"
+                  }`}
+                  style={{ backgroundColor: group.swatch }}
+                />
+              </button>
+            );
+          })}
+          {(color || saleOnly) && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-2 flex min-h-11 shrink-0 items-center gap-1.5 text-sm underline-offset-4 hover:underline"
+            >
+              <X className="size-4" />
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       <p aria-live="polite" className="mb-6 text-sm text-muted-foreground">
         {filteredProducts.length}{" "}
         {filteredProducts.length === 1 ? "piece" : "pieces"}
@@ -210,15 +292,12 @@ export function ShopContent({ products, categories }: ShopContentProps) {
       {filteredProducts.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-muted-foreground">
-            Nothing matches that. Try another word or category.
+            Nothing matches that. Try another word, color or category.
           </p>
           <Button
             variant="outline"
             className="mt-4 rounded-full"
-            onClick={() => {
-              setSearch("");
-              selectCategory("all");
-            }}
+            onClick={clearFilters}
           >
             Show everything
           </Button>

@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { matchColorPhotos } from "@/lib/color-photos";
+import { messageChannel } from "@/lib/contact";
+import { getSettings } from "@/lib/settings";
 import { ProductDetail } from "@/components/shop/product-detail";
 
 export const revalidate = 30;
@@ -40,15 +43,28 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const relatedProducts = await prisma.product.findMany({
-    where: {
-      active: true,
-      categoryId: product.categoryId || undefined,
-      id: { not: product.id },
-    },
-    include: { category: true },
-    take: 4,
-  });
+  const [others, settings, colorImages] = await Promise.all([
+    prisma.product.findMany({
+      where: { active: true, soldOut: false, id: { not: product.id } },
+      include: { category: true },
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+    }),
+    getSettings(),
+    matchColorPhotos(product),
+  ]);
+  // Same category first, topped up with other pieces so the row is full.
+  const inCategory = (p: (typeof others)[number]) =>
+    p.categoryId !== null && p.categoryId === product.categoryId;
+  const relatedProducts = [
+    ...others.filter(inCategory),
+    ...others.filter((p) => !inCategory(p)),
+  ].slice(0, 4);
 
-  return <ProductDetail product={product} relatedProducts={relatedProducts} />;
+  return (
+    <ProductDetail
+      product={{ ...product, colorImages }}
+      relatedProducts={relatedProducts}
+      channel={messageChannel(settings)}
+    />
+  );
 }

@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { ShopContent } from "@/components/shop/shop-content";
 
-export const revalidate = 30;
+// Rendered per request because the filters live in the address. This way the
+// products are in the page itself, before any script has loaded.
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Shop All",

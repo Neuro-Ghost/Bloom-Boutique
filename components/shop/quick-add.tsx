@@ -71,7 +71,7 @@ function QuickAddForm({
   return (
     <div className="space-y-6">
       <div className="flex gap-4 pr-10">
-        <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-lg bg-secondary">
+        <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-lg bg-secondary">
           <Image src={image} alt="" fill sizes="96px" className="object-cover" />
         </div>
         <div>

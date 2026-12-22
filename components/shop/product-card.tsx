@@ -6,6 +6,7 @@ import { parseColorHexes, resolveSwatchStyle } from "@/lib/colors";
 import { firstImage, parseList } from "@/lib/product";
 import { Price } from "./price";
 import { QuickAdd } from "./quick-add";
+import { WishlistButton } from "./wishlist";
 
 interface ProductCardProps {
   product: Product & { category: Category | null };
@@ -28,7 +29,7 @@ export function ProductCard({ product }: ProductCardProps) {
           href={`/product/${product.slug}`}
           tabIndex={-1}
           aria-hidden="true"
-          className="relative block aspect-[3/4] overflow-hidden rounded-xl bg-secondary"
+          className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-secondary"
         >
           <Image
             src={firstImage(product)}
@@ -58,6 +59,11 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
           )}
         </Link>
+        <WishlistButton
+          productId={product.id}
+          name={product.name}
+          className="absolute top-1.5 right-1.5 text-white drop-shadow-[0_1px_3px_rgb(0_0_0/0.7)] hover:text-accent"
+        />
         {!product.soldOut && <QuickAdd product={product} />}
       </div>
 
