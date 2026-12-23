@@ -6,7 +6,6 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type PointerEvent,
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -31,7 +30,6 @@ export interface GardenPiece {
 
 // Repeats every seven flowers, so the field looks grown rather than arranged.
 const HEIGHTS = [76, 56, 86, 64, 93, 50, 80];
-const REACH = 190;
 
 const FIREFLIES = Array.from({ length: 16 }, (_, i) => ({
   left: `${(i * 61 + 7) % 96}%`,
@@ -85,7 +83,7 @@ function pickBouquet(pieces: GardenPiece[], previous: string[]): string[] {
 }
 
 /**
- * Every flower is a product. They lean away from the pointer and spring back.
+ * Every flower is a product. They lean with the wind of a scroll.
  * After dark, or at a tap on the sun, the garden sleeps until a flower is woken.
  */
 export function Garden({ pieces }: { pieces: GardenPiece[] }) {
@@ -96,8 +94,6 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
   const night = chosenNight ?? late;
   const sectionRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLUListElement>(null);
-  const pointer = useRef<{ x: number; speed: number } | null>(null);
-  const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
     const field = fieldRef.current;
@@ -120,17 +116,9 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       last = now;
       const ticks = Math.floor(owed);
       owed -= ticks;
-      const p = pointer.current;
-      const left = field.getBoundingClientRect().left;
+      const target = wind + tilt;
       let moving = false;
       for (const stem of stems) {
-        let target = wind + tilt;
-        if (p) {
-          const item = stem.el.parentElement as HTMLElement;
-          const distance = left + item.offsetLeft + item.offsetWidth / 2 - p.x;
-          const near = Math.max(0, 1 - Math.abs(distance) / REACH);
-          target += Math.sign(distance) * near * 20 + p.speed * near * 0.5;
-        }
         for (let i = 0; i < ticks; i++) {
           stem.velocity = (stem.velocity + (target - stem.angle) * 0.06) * 0.88;
           stem.angle += stem.velocity;
@@ -140,13 +128,12 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
           moving = true;
         }
       }
-      if (p) p.speed *= 0.9 ** ticks;
       wind *= 0.88 ** ticks;
       if (Math.abs(wind) > 0.05) moving = true;
       // Rest once everything has settled; the next movement wakes it again.
       frame = moving ? requestAnimationFrame(step) : 0;
     };
-    wake.current = () => {
+    const wake = () => {
       if (frame) return;
       last = 0;
       frame = requestAnimationFrame(step);
@@ -161,13 +148,13 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
       pageY = window.scrollY;
       fieldX = scroller.scrollLeft;
       wind = Math.max(-16, Math.min(16, wind + push));
-      wake.current();
+      wake();
     };
     const lean = (e: DeviceOrientationEvent) => {
       const next = Math.max(-14, Math.min(14, (e.gamma ?? 0) * 0.4));
       if (Math.abs(next - tilt) < 0.6) return;
       tilt = next;
-      wake.current();
+      wake();
     };
     // Out of sight, the garden costs nothing.
     const watch = new IntersectionObserver(([entry]) => {
@@ -192,17 +179,6 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
     };
   }, []);
 
-  const move = (e: PointerEvent) => {
-    const last = pointer.current;
-    const speed = last ? Math.max(-40, Math.min(40, e.clientX - last.x)) : 0;
-    pointer.current = { x: e.clientX, speed };
-    wake.current();
-  };
-  const leave = () => {
-    pointer.current = null;
-    wake.current();
-  };
-
   const chosen = picked.flatMap((id) => pieces.find((p) => p.id === id) ?? []);
   const total = chosen.reduce((sum, p) => sum + p.price, 0);
   const bouquet = chosen.length > 1;
@@ -226,9 +202,6 @@ export function Garden({ pieces }: { pieces: GardenPiece[] }) {
   return (
     <section
       ref={sectionRef}
-      onPointerMove={move}
-      onPointerLeave={leave}
-      onPointerCancel={leave}
       data-night={night || undefined}
       className="garden relative isolate overflow-clip"
       style={

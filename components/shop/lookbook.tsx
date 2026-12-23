@@ -22,7 +22,7 @@ const LENGTHS = [
 ];
 
 /**
- * Photos hang from a line as silk that swings and ripples. On large screens the
+ * Photos hang from a line as silk that stirs in a light breeze. On large screens the
  * section holds still while scrolling carries the line sideways. On touch, and
  * without scroll-driven animation, it is a swipe row. With reduced motion, or
  * without WebGL, the photos hang still.
@@ -33,7 +33,7 @@ export function Lookbook({ looks }: { looks: Look[] }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const stage = canvas?.parentElement;
+    const stage = canvas?.closest<HTMLElement>(".look-stage");
     const track = stage?.querySelector<HTMLElement>(".look-track");
     if (!canvas || !stage || !track) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -71,9 +71,6 @@ export function Lookbook({ looks }: { looks: Look[] }) {
                 Up close,
                 <br /> <em>in motion</em>
               </h2>
-              <p className="mt-4 max-w-[16rem] leading-normal motion-reduce:hidden md:text-lg">
-                Brush the silk, or give the line a push.
-              </p>
             </li>
             {looks.map((look, i) => (
               <li
@@ -104,7 +101,7 @@ export function Lookbook({ looks }: { looks: Look[] }) {
                       className="object-cover"
                     />
                   </span>
-                  <span className="flex items-baseline justify-between gap-4 pt-6 lg:w-0 lg:min-w-full">
+                  <span className="relative z-10 flex items-baseline justify-between gap-4 pt-6 lg:w-0 lg:min-w-full">
                     <span className="line-clamp-2 font-heading text-xl leading-tight underline-offset-4 lg:line-clamp-1 group-hover:underline">
                       {look.name}
                     </span>
@@ -121,13 +118,11 @@ export function Lookbook({ looks }: { looks: Look[] }) {
                 See the whole collection
               </Link>
             </li>
+            <li aria-hidden="true" className="pointer-events-none absolute top-0 left-0">
+              <canvas ref={canvasRef} className="absolute left-0 max-w-none" />
+            </li>
           </ul>
         </div>
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 size-full"
-        />
       </div>
     </section>
   );

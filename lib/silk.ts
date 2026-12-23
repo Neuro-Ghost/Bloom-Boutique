@@ -1,7 +1,11 @@
 /**
  * Hangs photos as silk. Each photo is a small cloth of points held together by
  * threads and pinned along its top, drawn with WebGL over the place where the
- * ordinary photo sits. Moving the line swings them, and a pointer brushes them.
+ * ordinary photo sits. They hang calmly: a light breeze stirs them, and
+ * they trail a little when the line moves.
+ *
+ * The canvas lies inside the line and only covers what is on screen, so the browser
+ * moves it together with the pegs while someone swipes.
  */
 
 const COLS = 12;
@@ -9,6 +13,12 @@ const ROWS = 18;
 const ACROSS = COLS + 1;
 const POINTS = ACROSS * (ROWS + 1);
 const PASSES = 5;
+/** How much of its speed the silk keeps each step. Higher swings for longer. */
+const DRAG = 0.9;
+/** Room around the silk for swings and shadows, in pixels. */
+const ABOVE = 44;
+const BELOW = 44;
+const BESIDE = 64;
 
 interface Cloth {
   frame: HTMLElement;
@@ -29,41 +39,50 @@ interface Cloth {
   loading: boolean;
 }
 
-const VERTEX = `
-attribute vec3 place;
-attribute vec3 normal;
-attribute vec2 uv;
+const VERTEX = `#version 300 es
+in vec3 place;
+in vec3 normal;
+in vec2 uv;
 uniform vec2 screen;
+uniform vec2 middle;
 uniform vec2 origin;
 uniform vec3 drop;
-varying vec2 at;
-varying vec3 facing;
+out vec2 at;
+out vec2 spot;
+out vec3 facing;
 void main() {
   at = uv;
+  spot = vec2(gl_VertexID % ${ACROSS}, gl_VertexID / ${ACROSS}) / vec2(${COLS}, ${ROWS});
   facing = normal;
   float near = 1.0 / (1.0 - place.z / 1300.0);
   vec2 p = origin + place.xy + drop.xy + drop.z * place.z * vec2(0.35, 0.45);
-  vec2 middle = screen * 0.5;
   p = middle + (p - middle) * mix(near, 1.0, step(0.001, drop.z));
-  gl_Position = vec4(p.x / screen.x * 2.0 - 1.0, 1.0 - p.y / screen.y * 2.0, 0.0, 1.0);
+  gl_Position = vec4(p.x / screen.x * 2.0 - 1.0, 1.0 - p.y / screen.y * 2.0, drop.z * 0.5, 1.0);
 }`;
 
-const FRAGMENT = `
-precision mediump float;
+const FRAGMENT = `#version 300 es
+precision highp float;
 uniform sampler2D photo;
 uniform vec4 flat_color;
-varying vec2 at;
-varying vec3 facing;
+uniform float softness;
+in vec2 at;
+in vec2 spot;
+in vec3 facing;
+out vec4 result;
 void main() {
+  // Fades over the last pixels before the edge, so it is smooth, or soft for shadows.
+  vec2 inside = min(spot, 1.0 - spot) / fwidth(spot);
+  float cover = clamp(min(inside.x, inside.y) / softness, 0.0, 1.0);
   if (flat_color.a > 0.0) {
-    gl_FragColor = vec4(flat_color.rgb * flat_color.a, flat_color.a);
+    result = vec4(flat_color.rgb, 1.0) * flat_color.a * cover;
     return;
   }
   vec3 n = normalize(facing);
   float light = dot(n, vec3(-0.45, -0.5, 0.74));
   float shine = pow(max(dot(n, vec3(-0.241, -0.268, 0.933)), 0.0), 36.0);
-  vec3 color = texture2D(photo, at).rgb * (0.6 + 0.538 * light);
-  gl_FragColor = vec4(color + vec3(1.0, 0.95, 0.88) * (shine - 0.08) * 0.2, 1.0);
+  vec3 color = texture(photo, at).rgb * (0.6 + 0.538 * light);
+  color += vec3(1.0, 0.95, 0.88) * (shine - 0.08) * 0.2;
+  result = vec4(color, 1.0) * cover;
 }`;
 
 function buildProgram(gl: WebGL2RenderingContext): WebGLProgram | null {
@@ -142,7 +161,7 @@ function stepCloth(cloth: Cloth, time: number, gust: number) {
       Math.sin(time * 1.3 + u * 3.4 + v * 2.2 + cloth.left * 0.01) +
       0.6 * Math.sin(time * 2.1 - u * 5 + v * 3.7);
     for (let axis = 0; axis < 3; axis++) {
-      const speed = (now[at + axis] - before[at + axis]) * 0.968;
+      const speed = (now[at + axis] - before[at + axis]) * DRAG;
       before[at + axis] = now[at + axis];
       now[at + axis] += speed;
     }
@@ -176,21 +195,13 @@ function stepCloth(cloth: Cloth, time: number, gust: number) {
   }
 }
 
-/** Brushes the cloth where the pointer is, dragging it along and pushing it in. */
-function brush(cloth: Cloth, x: number, y: number, dx: number, dy: number, push: number) {
-  const reach = cloth.width * 0.36;
-  for (let i = ACROSS; i < POINTS; i++) {
-    const at = i * 3;
-    const near = 1 - Math.hypot(cloth.now[at] - x, cloth.now[at + 1] - y) / reach;
-    if (near <= 0) continue;
-    const soft = near * near * (3 - 2 * near);
-    cloth.now[at] += dx * soft * 0.16;
-    cloth.now[at + 1] += dy * soft * 0.12;
-    cloth.now[at + 2] -= push * soft;
-  }
-}
+/** Where the points are between two steps, shared by every cloth. */
+const between = new Float32Array(POINTS * 3);
 
-function writeMesh({ now, mesh }: Cloth) {
+/** Writes the cloth as it is `share` of the way from the last step to this one. */
+function writeMesh({ now: next, before, mesh }: Cloth, share: number) {
+  const now = between;
+  for (let i = 0; i < now.length; i++) now[i] = before[i] + (next[i] - before[i]) * share;
   for (let i = 0; i < POINTS; i++) {
     const col = i % ACROSS;
     const l = (col > 0 ? i - 1 : i) * 3;
@@ -219,7 +230,7 @@ export function hangSilk(
   canvas: HTMLCanvasElement,
   track: HTMLElement
 ): (() => void) | null {
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: true });
   const program = gl && buildProgram(gl);
   if (!gl || !program) return null;
 
@@ -228,9 +239,11 @@ export function hangSilk(
   const uv = gl.getAttribLocation(program, "uv");
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const screen = uniform("screen");
+  const middle = uniform("middle");
   const origin = uniform("origin");
   const drop = uniform("drop");
   const flatColor = uniform("flat_color");
+  const softness = uniform("softness");
   const faces = triangles();
 
   gl.useProgram(program);
@@ -238,6 +251,8 @@ export function hangSilk(
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  // Shadows lie behind, so nothing is painted under the silk or twice on the wall.
+  gl.enable(gl.DEPTH_TEST);
   for (const attribute of [place, normal, uv]) gl.enableVertexAttribArray(attribute);
 
   const cloths: Cloth[] = [...track.querySelectorAll<HTMLElement>("[data-silk]")].flatMap(
@@ -264,12 +279,22 @@ export function hangSilk(
     }
   );
 
-  const measure = () => {
-    const ratio = Math.min(window.devicePixelRatio, 2);
-    canvas.width = Math.round(canvas.clientWidth * ratio);
-    canvas.height = Math.round(canvas.clientHeight * ratio);
+  let quality = Math.min(window.devicePixelRatio, 2);
+  /** The visible width, and the canvas's place and size inside the track. */
+  let view = 0;
+  let at: number | null = null;
+  let wide = 0;
+  let tall = 0;
+  let trackWidth = 0;
+
+  const size = () => {
+    canvas.width = Math.round(wide * quality);
+    canvas.height = Math.round(tall * quality);
     gl.viewport(0, 0, canvas.width, canvas.height);
+  };
+  const measure = () => {
     const from = track.getBoundingClientRect();
+    let lowest = 0;
     for (const cloth of cloths) {
       const box = cloth.frame.getBoundingClientRect();
       const resized = cloth.width !== box.width || cloth.height !== box.height;
@@ -277,7 +302,37 @@ export function hangSilk(
       cloth.top = box.top - from.top;
       cloth.width = box.width;
       cloth.height = box.height;
+      lowest = Math.max(lowest, cloth.top + cloth.height);
       if (resized) drape(cloth);
+    }
+    view = stage.clientWidth;
+    trackWidth = from.width;
+    wide = Math.min(view + BESIDE * 2, trackWidth);
+    tall = Math.min(ABOVE + lowest + BELOW, ABOVE + from.height);
+    at = null;
+    canvas.style.top = `${-ABOVE}px`;
+    canvas.style.width = `${wide}px`;
+    canvas.style.height = `${tall}px`;
+    size();
+  };
+
+  // A device that cannot keep up gets a slightly softer picture instead of a slow one.
+  let slowest = 0;
+  let counted = 0;
+  let spent = 0;
+  let settled = false;
+  const keepUp = (took: number) => {
+    if (settled || took > 250) return;
+    spent += took;
+    if (++counted < 30) return;
+    const usual = spent / counted;
+    counted = spent = 0;
+    // Drawing less did not help, so something else sets the pace.
+    if (slowest && usual > slowest * 0.95) settled = true;
+    else if (usual > 20 && quality > 1) {
+      slowest = usual;
+      quality = Math.max(1, quality * 0.75);
+      size();
     }
   };
 
@@ -290,21 +345,25 @@ export function hangSilk(
     }
     if (stopped) return;
     const { naturalWidth, naturalHeight } = cloth.img;
+    // Unpacked away from the page, so a swipe does not wait for it.
+    const photo = await createImageBitmap(cloth.img).catch(() => null);
+    if (stopped || !photo) return;
     cloth.texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, cloth.texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cloth.img);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, photo);
+    photo.close();
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     // Crop the same way object-fit: cover does.
     const fit = cloth.width / cloth.height / (naturalWidth / naturalHeight);
-    const wide = Math.min(1, fit);
-    const tall = Math.min(1, 1 / fit);
+    const shareX = Math.min(1, fit);
+    const shareY = Math.min(1, 1 / fit);
     const map = new Float32Array(POINTS * 2);
     for (let i = 0; i < POINTS; i++) {
-      map[i * 2] = 0.5 + ((i % ACROSS) / COLS - 0.5) * wide;
-      map[i * 2 + 1] = 0.5 + (Math.floor(i / ACROSS) / ROWS - 0.5) * tall;
+      map[i * 2] = 0.5 + ((i % ACROSS) / COLS - 0.5) * shareX;
+      map[i * 2 + 1] = 0.5 + (Math.floor(i / ACROSS) / ROWS - 0.5) * shareY;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, cloth.uv);
     gl.bufferData(gl.ARRAY_BUFFER, map, gl.STATIC_DRAW);
@@ -319,90 +378,94 @@ export function hangSilk(
   let gust = 0;
   let lineX: number | null = null;
   let pageY = window.scrollY;
+  let busyUntil = 0;
+  let movedAt = 0;
+  let hanging = false;
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
+    // Only the breeze moves it, which half the frames show just as well.
+    if (last && now > busyUntil && now - last < 30) return;
+    if (last && now < busyUntil) keepUp(now - last);
     // The cloth moves in 60ths of a second whatever the screen's own rate.
-    owed = last ? Math.min(owed + (now - last) * 0.06, 3) : 1;
+    owed = last ? Math.min(owed + (now - last) * 0.06, 4) : 1;
     last = now;
     const ticks = Math.floor(owed);
     owed -= ticks;
 
-    const line = track.getBoundingClientRect();
-    const window_ = canvas.getBoundingClientRect();
-    const x = line.left - window_.left;
-    const y = line.top - window_.top;
+    // Everything is measured inside the track; x is where the view starts.
+    const x = stage.getBoundingClientRect().left - track.getBoundingClientRect().left;
     // The line moved and the cloth has not caught up yet.
-    const moved = Math.max(-60, Math.min(60, lineX === null ? 0 : x - lineX));
+    const moved = Math.max(-30, Math.min(30, lineX === null ? 0 : lineX - x));
     lineX = x;
-    gust += Math.max(-9, Math.min(9, (window.scrollY - pageY) * 0.1));
-    gust = Math.max(-10, Math.min(10, gust));
+    gust += Math.max(-9, Math.min(9, (window.scrollY - pageY) * 0.04));
+    gust = Math.max(-4, Math.min(4, gust));
     pageY = window.scrollY;
+    if (moved) movedAt = now;
+    if (moved || Math.abs(gust) > 0.2) busyUntil = now + 1500;
 
-    // Fetch the next photos along the line before they come into view.
+    const wanted = Math.max(0, Math.min(trackWidth - wide, x - BESIDE));
+    if (at === null || Math.abs(wanted - at) > BESIDE / 3) {
+      at = wanted;
+      canvas.style.transform = `translateX(${at}px)`;
+    }
+
+    // Fetch the next photos along the line, and hang them one at a time, before
+    // they come into view. While the line moves, only what is on screen is hung.
     for (const cloth of cloths) {
-      if (x + cloth.left < window_.width * 2) cloth.img.loading = "eager";
+      if (cloth.texture || cloth.loading || cloth.left > x + view * 3) continue;
+      if (cloth.img.loading !== "eager") cloth.img.loading = "eager";
+      if (now - movedAt < 200 && cloth.left > x + view) continue;
+      if (!hanging && cloth.img.complete && cloth.img.naturalWidth) {
+        hanging = true;
+        load(cloth).finally(() => {
+          hanging = false;
+        });
+      }
     }
     const shown = cloths.filter(
-      (c) => x + c.left < window_.width + 80 && x + c.left + c.width > -80
+      (c) => c.left < x + view + BESIDE && c.left + c.width > x - BESIDE
     );
     for (const cloth of shown) {
-      if (!cloth.texture) {
-        if (!cloth.loading && cloth.img.complete && cloth.img.naturalWidth) load(cloth);
-        continue;
-      }
+      if (!cloth.texture) continue;
       if (moved) {
         for (let i = ACROSS; i < POINTS; i++) {
-          const lag = moved * 0.26 * (Math.floor(i / ACROSS) / ROWS);
+          const lag = moved * 0.035 * (Math.floor(i / ACROSS) / ROWS);
           cloth.now[i * 3] -= lag;
-          cloth.before[i * 3] -= lag * 0.8;
+          cloth.before[i * 3] -= lag;
         }
       }
       for (let i = 0; i < ticks; i++) stepCloth(cloth, time + i / 60, gust);
-      writeMesh(cloth);
+      writeMesh(cloth, owed);
     }
     time += ticks / 60;
     gust *= 0.9 ** ticks;
 
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(screen, window_.width, window_.height);
-    for (const cloth of shown) {
-      if (!cloth.texture) continue;
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(screen, wide, tall);
+    gl.uniform2f(middle, x + view / 2 - at, tall / 2);
+    const paint = (cloth: Cloth, fresh: boolean) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, cloth.uv);
       gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, cloth.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, cloth.mesh, gl.DYNAMIC_DRAW);
+      if (fresh) gl.bufferData(gl.ARRAY_BUFFER, cloth.mesh, gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(place, 3, gl.FLOAT, false, 24, 0);
       gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, 24, 12);
       gl.bindTexture(gl.TEXTURE_2D, cloth.texture);
-      gl.uniform2f(origin, x + cloth.left, y + cloth.top);
-      // Its shadow on the wall first, then the silk.
-      gl.uniform3f(drop, 16, 20, 1);
-      gl.uniform4f(flatColor, 0.36, 0.16, 0.08, 0.2);
+      gl.uniform2f(origin, cloth.left - (at ?? 0), cloth.top + ABOVE);
       gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_SHORT, 0);
-      gl.uniform3f(drop, 0, 0, 0);
-      gl.uniform4f(flatColor, 0, 0, 0, 0);
-      gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_SHORT, 0);
-    }
-  };
-
-  let pointer: { x: number; y: number } | null = null;
-  const touch = (e: PointerEvent) => {
-    const box = track.getBoundingClientRect();
-    const x = e.clientX - box.left;
-    const y = e.clientY - box.top;
-    const pressed = e.type === "pointerdown";
-    const limit = (value: number) => Math.max(-40, Math.min(40, value));
-    const dx = pointer ? limit(e.clientX - pointer.x) : 0;
-    const dy = pointer ? limit(e.clientY - pointer.y) : 0;
-    pointer = { x: e.clientX, y: e.clientY };
-    const push = pressed ? 30 : Math.min(7, Math.hypot(dx, dy) * 0.6);
-    for (const cloth of cloths) {
-      if (cloth.texture) brush(cloth, x - cloth.left, y - cloth.top, dx, dy, push);
-    }
-  };
-  const lift = () => {
-    pointer = null;
+    };
+    const hung = shown.filter((cloth) => cloth.texture);
+    gl.depthFunc(gl.LEQUAL);
+    gl.uniform3f(drop, 0, 0, 0);
+    gl.uniform4f(flatColor, 0, 0, 0, 0);
+    gl.uniform1f(softness, 1.5);
+    for (const cloth of hung) paint(cloth, true);
+    gl.depthFunc(gl.LESS);
+    gl.uniform3f(drop, 16, 20, 1);
+    gl.uniform4f(flatColor, 0.36, 0.16, 0.08, 0.2);
+    gl.uniform1f(softness, 9 * quality);
+    for (const cloth of hung) paint(cloth, false);
   };
 
   const start = () => {
@@ -430,10 +493,6 @@ export function hangSilk(
     watch.disconnect();
     resize.disconnect();
     canvas.removeEventListener("webglcontextlost", stop);
-    stage.removeEventListener("pointermove", touch);
-    stage.removeEventListener("pointerdown", touch);
-    stage.removeEventListener("pointerleave", lift);
-    stage.removeEventListener("pointercancel", lift);
     for (const cloth of cloths) {
       cloth.frame.dataset.silk = "";
       gl.deleteTexture(cloth.texture);
@@ -445,11 +504,7 @@ export function hangSilk(
 
   measure();
   watch.observe(stage);
-  resize.observe(canvas);
+  resize.observe(stage);
   canvas.addEventListener("webglcontextlost", stop);
-  stage.addEventListener("pointermove", touch, { passive: true });
-  stage.addEventListener("pointerdown", touch, { passive: true });
-  stage.addEventListener("pointerleave", lift);
-  stage.addEventListener("pointercancel", lift);
   return stop;
 }

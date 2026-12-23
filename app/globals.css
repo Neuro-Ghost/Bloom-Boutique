@@ -713,6 +713,10 @@ html:active-view-transition .arriving img {
   .flower {
     animation: flower-sway var(--sway) ease-in-out var(--wait) infinite alternate;
   }
+  /* A flower holds still under the mouse. */
+  .flower:hover {
+    animation-play-state: paused;
+  }
   .garden-dusk {
     transition: transform 0.9s cubic-bezier(0.5, 0, 0.4, 1);
   }
