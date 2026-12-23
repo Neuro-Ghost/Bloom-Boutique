@@ -8,7 +8,7 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { DELIVERY_ZONES } from "@/lib/delivery";
 import { validateCoupon } from "@/lib/coupons";
-import { ordersLimiter, getIP } from "@/lib/ratelimit";
+import { ordersLimiter, retryAfter } from "@/lib/ratelimit";
 import { OrderError, priceItems, roundMoney, takeStock } from "@/lib/orders";
 
 const escapeHtml = (s: string) =>
@@ -62,21 +62,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (ordersLimiter) {
-    const ip = getIP(request);
-    const { success, reset } = await ordersLimiter.limit(ip);
-    if (!success) {
-      return new NextResponse(
-        JSON.stringify({ error: "Too many requests, please try again later" }),
-        {
-          status: 429,
-          headers: {
-            "Content-Type": "application/json",
-            "Retry-After": String(Math.ceil((reset - Date.now()) / 1000)),
-          },
-        }
-      );
-    }
+  const wait = await retryAfter(ordersLimiter, request);
+  if (wait !== null) {
+    return NextResponse.json(
+      { error: "Too many requests, please try again later" },
+      { status: 429, headers: { "Retry-After": String(wait) } }
+    );
   }
 
   try {
